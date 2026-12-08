@@ -1,4 +1,4 @@
-import { MAX_LOOPS, NOTE_MAX_CHARS } from "./config.js";
+import { EFFECTS, MAX_LOOPS, NOTE_MAX_CHARS } from "./config.js";
 import { ENDINGS, FINAL } from "./data/endings.js";
 import { createHubDoors } from "./hub.js";
 import { createNoteEditor } from "./notes.js";
@@ -67,6 +67,18 @@ function createLayout() {
 
   main.append(card);
   return { main, card };
+}
+
+function createLoopCounterLabel(loop) {
+  const label = document.createElement("span");
+  if (EFFECTS.candles) {
+    label.className = "sr-only";
+    label.setAttribute("aria-live", "polite");
+    label.textContent = `Loop ${loop} of ${MAX_LOOPS}`;
+  } else {
+    label.textContent = `Loop ${loop} / ${MAX_LOOPS}`;
+  }
+  return label;
 }
 
 function createSpendWarningBanner() {
@@ -250,8 +262,7 @@ export function renderHub(
   const title = document.createElement("span");
   title.textContent = "The Hub";
 
-  const loopLabel = document.createElement("span");
-  loopLabel.textContent = `Loop ${state.loop} / ${MAX_LOOPS}`;
+  const loopLabel = createLoopCounterLabel(state.loop);
 
   header.append(title, loopLabel);
   card.append(header);
@@ -290,9 +301,14 @@ export function renderScene(container, setting, state, gate, choices, onChoose, 
   title.textContent = `${setting.door.icon} ${setting.title}`;
 
   const progress = document.createElement("span");
-  progress.textContent = `Gate ${state.gateIndex + 1} / ${setting.gates.length} · Loop ${state.loop} / ${MAX_LOOPS}`;
+  progress.textContent = EFFECTS.candles
+    ? `Gate ${state.gateIndex + 1} / ${setting.gates.length}`
+    : `Gate ${state.gateIndex + 1} / ${setting.gates.length} · Loop ${state.loop} / ${MAX_LOOPS}`;
 
   header.append(title, progress);
+  if (EFFECTS.candles) {
+    header.append(createLoopCounterLabel(state.loop));
+  }
   card.append(header);
 
   if (state.showSpendWarning) {
@@ -414,8 +430,7 @@ export function renderNote(container, setting, state, previousNote, onSubmit) {
   const title = document.createElement("span");
   title.textContent = `${setting.door.icon} ${setting.title}`;
 
-  const loopLabel = document.createElement("span");
-  loopLabel.textContent = `Loop ${state.loop} / ${MAX_LOOPS}`;
+  const loopLabel = createLoopCounterLabel(state.loop);
 
   header.append(title, loopLabel);
   card.append(header);
