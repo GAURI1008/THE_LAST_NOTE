@@ -59,3 +59,18 @@ button:focus-visible {
   box-shadow: 0 0 10px color-mix(in srgb, var(--accent) 35%, transparent);
   font-weight: 600;
 }
+
+.memory-card {
+  transition: all 1s;
+}
+
+.memory-card.is-spent {
+  opacity: 0.25;
+  filter: blur(2px) grayscale(1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .memory-card {
+    transition: none;
+  }
+}

@@ -20,6 +20,7 @@ function createInitialState() {
     lastResult: null,
     lastText: "",
     warnedAboutSpending: false,
+    showSpendWarning: false,
     ending: null
   };
 }
@@ -51,6 +52,7 @@ export function enterSetting(settingId) {
   state.phase = "scene";
   state.lastResult = null;
   state.lastText = "";
+  state.showSpendWarning = false;
   return true;
 }
 
@@ -122,6 +124,8 @@ export function chooseOption(choiceId) {
   const gate = getCurrentGate();
   if (!setting || !gate) return state;
 
+  state.showSpendWarning = false;
+
   if (choiceId === "try") {
     state.phase = "result";
     state.lastResult = "fail";
@@ -137,6 +141,10 @@ export function chooseOption(choiceId) {
     if (card && gate.spend.cards.includes(cardId)) {
       card.spent = true;
       validPass = true;
+      if (!state.warnedAboutSpending) {
+        state.warnedAboutSpending = true;
+        state.showSpendWarning = true;
+      }
     }
   }
 
@@ -162,6 +170,8 @@ export function chooseOption(choiceId) {
 }
 
 export function confirmResult() {
+  state.showSpendWarning = false;
+
   // Phase 2 has no Note or Hub screens yet, so Continue loops back to gate 1 for testing.
   if (state.lastResult === "success") {
     startNewGame();

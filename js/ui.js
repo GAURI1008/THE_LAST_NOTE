@@ -23,6 +23,66 @@ function createLayout() {
   return { main, card };
 }
 
+function createSpendWarningBanner() {
+  const banner = document.createElement("p");
+  banner.setAttribute("role", "status");
+  banner.className = "text-sm px-4 py-2.5 rounded-lg border";
+  banner.style.borderColor = "var(--accent)";
+  banner.style.backgroundColor = "color-mix(in srgb, var(--accent) 12%, transparent)";
+  banner.textContent = "Spent memories never return, even if the loop fails.";
+  return banner;
+}
+
+function createMemoryTray(memories) {
+  const section = document.createElement("section");
+  section.className = "pt-4 border-t border-current/15 space-y-3";
+  section.setAttribute("aria-label", "Memories");
+
+  const heading = document.createElement("h2");
+  heading.className = "text-xs uppercase tracking-wider opacity-65";
+  heading.textContent = "Memories";
+  section.append(heading);
+
+  const grid = document.createElement("div");
+  grid.className = "grid grid-cols-2 sm:grid-cols-3 gap-2.5";
+
+  for (const memory of memories) {
+    const card = document.createElement("div");
+    card.className = "memory-card rounded-lg border border-current/20 px-3 py-2.5 flex flex-col gap-1";
+    card.dataset.memoryId = memory.id;
+    card.dataset.spent = String(memory.spent);
+
+    if (memory.spent) {
+      card.classList.add("is-spent");
+    }
+
+    const top = document.createElement("div");
+    top.className = "flex items-center gap-2 text-sm";
+
+    const icon = document.createElement("span");
+    icon.textContent = memory.icon;
+    icon.setAttribute("aria-hidden", "true");
+
+    const label = document.createElement("span");
+    label.textContent = memory.text;
+
+    top.append(icon, label);
+    card.append(top);
+
+    if (memory.spent) {
+      const status = document.createElement("span");
+      status.className = "text-[11px] uppercase tracking-wider italic opacity-80";
+      status.textContent = "forgotten";
+      card.append(status);
+    }
+
+    grid.append(card);
+  }
+
+  section.append(grid);
+  return section;
+}
+
 export function renderScene(container, setting, state, gate, choices, onChoose) {
   container.replaceChildren();
   const { main, card } = createLayout();
@@ -38,6 +98,10 @@ export function renderScene(container, setting, state, gate, choices, onChoose) 
 
   header.append(title, progress);
   card.append(header);
+
+  if (state.showSpendWarning) {
+    card.append(createSpendWarningBanner());
+  }
 
   if (state.lastText) {
     const passNote = document.createElement("p");
@@ -84,6 +148,7 @@ export function renderScene(container, setting, state, gate, choices, onChoose) 
   }
 
   card.append(choiceList);
+  card.append(createMemoryTray(state.memories));
   container.append(main);
 }
 
@@ -97,6 +162,10 @@ export function renderResult(container, setting, state, onContinue) {
     ? `${setting.title} — Restored`
     : `${setting.title} — Loop Failed`;
   card.append(header);
+
+  if (state.showSpendWarning) {
+    card.append(createSpendWarningBanner());
+  }
 
   const resultText = document.createElement("p");
   resultText.className = "font-story text-xl leading-relaxed";
