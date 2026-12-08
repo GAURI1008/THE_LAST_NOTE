@@ -273,6 +273,13 @@ export function renderTitle(
   container.append(main);
 }
 
+const HUB_THEME_COLORS = {
+  ship: "#38bdf8",
+  hospital: "#6ee7b7",
+  library: "#f5b942",
+  train: "#c084fc"
+};
+
 export function renderHub(
   container,
   settings,
@@ -283,27 +290,59 @@ export function renderHub(
   onEnterFinal
 ) {
   container.replaceChildren();
-  const { main, card } = createLayout();
+
+  const main = document.createElement("main");
+  main.className = "hub-screen";
+
+  const shell = document.createElement("section");
+  shell.className = "cave-hub-shell";
 
   const header = document.createElement("header");
-  header.className = "flex items-center justify-between text-sm uppercase tracking-wider opacity-75";
+  header.className = "cave-hub-header";
 
-  const title = document.createElement("span");
-  title.textContent = "The Hub";
+  const titleGroup = document.createElement("div");
+  titleGroup.className = "cave-hub-title-group";
 
-  const loopLabel = createLoopCounterLabel(state.loop);
-
-  header.append(title, loopLabel);
-  card.append(header);
+  const kicker = document.createElement("span");
+  kicker.className = "cave-hub-kicker";
+  kicker.textContent = "The Hub · Memory Cavern";
 
   const intro = document.createElement("p");
-  intro.className = "font-story text-lg leading-relaxed opacity-90";
+  intro.className = "cave-hub-intro";
   intro.textContent = finalUnlocked
     ? "All fragments are in place. The centre door stands open."
     : "Choose a memory door to enter.";
-  card.append(intro);
 
-  card.append(
+  titleGroup.append(kicker, intro);
+
+  const meta = document.createElement("div");
+  meta.className = "flex items-center gap-3";
+
+  const progressPill = document.createElement("div");
+  progressPill.className = "cave-hub-progress-pill";
+
+  const dots = document.createElement("span");
+  dots.className = "cave-hub-progress-dots";
+  dots.setAttribute("aria-hidden", "true");
+  for (const setting of settings) {
+    const dot = document.createElement("span");
+    const isLit = state.completed.includes(setting.id);
+    dot.className = isLit ? "cave-hub-progress-dot is-lit" : "cave-hub-progress-dot";
+    dot.style.setProperty("--dot-accent", HUB_THEME_COLORS[setting.theme] ?? "var(--accent)");
+    dots.append(dot);
+  }
+
+  const progressText = document.createElement("span");
+  progressText.textContent = `${state.completed.length} / ${settings.length} restored`;
+  progressPill.append(dots, progressText);
+
+  const loopLabel = createLoopCounterLabel(state.loop);
+  meta.append(progressPill, loopLabel);
+
+  header.append(titleGroup, meta);
+  shell.append(header);
+
+  shell.append(
     createHubDoors({
       settings,
       completedIds: state.completed,
@@ -313,9 +352,19 @@ export function renderHub(
     })
   );
 
-  card.append(createLastNotePanel(latestNote, "Last note"));
-  card.append(createMemoryTray(state.memories));
+  const lowerGrid = document.createElement("div");
+  lowerGrid.className = "cave-lower-grid";
 
+  const notePanel = createLastNotePanel(latestNote, "Last note");
+  notePanel.classList.add("cave-note-panel");
+
+  const memoryTray = createMemoryTray(state.memories);
+  memoryTray.classList.add("cave-memory-shelf");
+
+  lowerGrid.append(notePanel, memoryTray);
+  shell.append(lowerGrid);
+
+  main.append(shell);
   container.append(main);
 }
 
