@@ -1,5 +1,6 @@
-import { SETTINGS } from "./config.js";
+import { EFFECTS, SETTINGS } from "./config.js";
 import { renderDebugPanel } from "./debug.js";
+import { applyEndingPayoff, clearEndingEffects } from "./effects/endingPayoffs.js";
 import {
   chooseEnding,
   chooseOption,
@@ -197,9 +198,16 @@ function render() {
   const state = getState();
   const setting = SETTINGS.find(item => item.id === state.currentSetting) ?? null;
   const isSettingScreen = !showTitle && (state.phase === "scene" || state.phase === "result" || state.phase === "note");
+  const isEndingScreen = !showTitle && state.phase === "ending";
   document.body.dataset.theme = isSettingScreen && setting ? setting.theme : "hub";
   document.body.dataset.reducedMotion = String(reducedMotion);
-  applyColourDrain(state.memories);
+
+  if (!isEndingScreen) {
+    clearEndingEffects();
+    if (EFFECTS.colourDrain) {
+      applyColourDrain(state.memories);
+    }
+  }
 
   if (showTitle) {
     renderTitle(app, {
@@ -238,6 +246,15 @@ function render() {
   }
 
   renderExtras();
+
+  if (isEndingScreen && EFFECTS.endingPayoffs) {
+    applyEndingPayoff({
+      ending: state.ending,
+      memories: state.memories,
+      settings: SETTINGS,
+      app
+    });
+  }
 }
 
 hasSave = loadGame();

@@ -66,6 +66,38 @@ export function renderDebugPanel(container, state, {
   actions.append(loopForm);
   panel.append(actions);
 
+  const drainRow = document.createElement("label");
+  drainRow.className = "flex items-center gap-2.5 pt-1";
+
+  const drainLabel = document.createElement("span");
+  drainLabel.className = "opacity-75 whitespace-nowrap";
+  drainLabel.textContent = "Drain preview (--sat)";
+
+  const currentSat = Number.parseFloat(document.body.style.getPropertyValue("--sat")) || 1;
+  const drainSlider = document.createElement("input");
+  drainSlider.type = "range";
+  drainSlider.min = "0";
+  drainSlider.max = "1.2";
+  drainSlider.step = "0.05";
+  drainSlider.value = String(currentSat);
+  drainSlider.dataset.debugDrainSlider = "true";
+  drainSlider.setAttribute("aria-label", "Preview colour drain saturation");
+  drainSlider.className = "flex-1 accent-current";
+
+  const drainValue = document.createElement("span");
+  drainValue.dataset.debugDrainValue = "true";
+  drainValue.className = "tabular-nums w-10 text-right opacity-80";
+  drainValue.textContent = currentSat.toFixed(2);
+
+  drainSlider.addEventListener("input", () => {
+    const val = Number.parseFloat(drainSlider.value);
+    document.body.style.setProperty("--sat", String(val));
+    drainValue.textContent = val.toFixed(2);
+  });
+
+  drainRow.append(drainLabel, drainSlider, drainValue);
+  panel.append(drainRow);
+
   const stateHeading = document.createElement("div");
   stateHeading.className = "uppercase tracking-wider opacity-65";
   stateHeading.textContent = "State JSON";

@@ -11,3 +11,8 @@ export const MAX_LOOPS = 4 * SETTINGS.length - 2;
 export const SAVE_KEY = "lastNote:save:v1";
 export const SECRET_WORD = "remember"; // for the secret ending
 export const SECRET_MIN_NOTES = 3;
+
+export const EFFECTS = {
+  colourDrain: true,
+  endingPayoffs: true
+};
