@@ -2,10 +2,12 @@ import { EFFECTS, HOLD_SPEND_MS, MAX_LOOPS, NOTE_MAX_CHARS } from "./config.js";
 import { ENDINGS, FINAL } from "./data/endings.js";
 import { attachHoldToSpend } from "./effects/holdToSpend.js";
 import { buildPolaroidCardContent } from "./effects/polaroidCards.js";
+import { appendStoryText } from "./effects/storyForgets.js";
 import { createHubDoors } from "./hub.js";
 import { createNoteEditor } from "./notes.js";
 
 let knownSpentIds = null;
+let announceTimerId = null;
 
 export function prefersReducedMotion() {
   return typeof window !== "undefined"
@@ -29,11 +31,16 @@ export function announceToScreenReader(message) {
     announcer.setAttribute("aria-atomic", "true");
     document.body.append(announcer);
   }
-  // Clear first and update on next frame so screen readers always announce across full re-renders.
+  // Clear first and update on the next tick so screen readers always announce across full re-renders.
+  if (announceTimerId !== null) {
+    clearTimeout(announceTimerId);
+    announceTimerId = null;
+  }
   announcer.textContent = "";
-  requestAnimationFrame(() => {
+  announceTimerId = setTimeout(() => {
+    announceTimerId = null;
     announcer.textContent = message;
-  });
+  }, 20);
 }
 
 export function computeSaturation(memories) {
@@ -46,7 +53,7 @@ export function applyColourDrain(memories) {
   document.body.style.setProperty("--sat", String(computeSaturation(memories)));
 }
 
-function appendClueHighlightedText(parent, text) {
+function appendClueSpans(parent, text) {
   const parts = text.split(/(\[\[.*?\]\])/g);
   for (const part of parts) {
     if (part.startsWith("[[") && part.endsWith("]]")) {
@@ -58,6 +65,11 @@ function appendClueHighlightedText(parent, text) {
       parent.append(document.createTextNode(part));
     }
   }
+}
+
+function appendClueHighlightedText(parent, text, memories = []) {
+  // Run token resolution first, then clue highlighting on the resolved text.
+  appendStoryText(parent, text, memories, { appendText: appendClueSpans });
 }
 
 function createLayout() {
@@ -261,6 +273,13 @@ export function renderTitle(
   container.append(main);
 }
 
+const HUB_THEME_COLORS = {
+  ship: "#38bdf8",
+  hospital: "#6ee7b7",
+  library: "#f5b942",
+  train: "#c084fc"
+};
+
 export function renderHub(
   container,
   settings,
@@ -271,27 +290,59 @@ export function renderHub(
   onEnterFinal
 ) {
   container.replaceChildren();
-  const { main, card } = createLayout();
+
+  const main = document.createElement("main");
+  main.className = "hub-screen";
+
+  const shell = document.createElement("section");
+  shell.className = "cave-hub-shell";
 
   const header = document.createElement("header");
-  header.className = "flex items-center justify-between text-sm uppercase tracking-wider opacity-75";
+  header.className = "cave-hub-header";
 
-  const title = document.createElement("span");
-  title.textContent = "The Hub";
+  const titleGroup = document.createElement("div");
+  titleGroup.className = "cave-hub-title-group";
 
-  const loopLabel = createLoopCounterLabel(state.loop);
-
-  header.append(title, loopLabel);
-  card.append(header);
+  const kicker = document.createElement("span");
+  kicker.className = "cave-hub-kicker";
+  kicker.textContent = "The Hub · Memory Cavern";
 
   const intro = document.createElement("p");
-  intro.className = "font-story text-lg leading-relaxed opacity-90";
+  intro.className = "cave-hub-intro";
   intro.textContent = finalUnlocked
     ? "All fragments are in place. The centre door stands open."
     : "Choose a memory door to enter.";
-  card.append(intro);
 
-  card.append(
+  titleGroup.append(kicker, intro);
+
+  const meta = document.createElement("div");
+  meta.className = "flex items-center gap-3";
+
+  const progressPill = document.createElement("div");
+  progressPill.className = "cave-hub-progress-pill";
+
+  const dots = document.createElement("span");
+  dots.className = "cave-hub-progress-dots";
+  dots.setAttribute("aria-hidden", "true");
+  for (const setting of settings) {
+    const dot = document.createElement("span");
+    const isLit = state.completed.includes(setting.id);
+    dot.className = isLit ? "cave-hub-progress-dot is-lit" : "cave-hub-progress-dot";
+    dot.style.setProperty("--dot-accent", HUB_THEME_COLORS[setting.theme] ?? "var(--accent)");
+    dots.append(dot);
+  }
+
+  const progressText = document.createElement("span");
+  progressText.textContent = `${state.completed.length} / ${settings.length} restored`;
+  progressPill.append(dots, progressText);
+
+  const loopLabel = createLoopCounterLabel(state.loop);
+  meta.append(progressPill, loopLabel);
+
+  header.append(titleGroup, meta);
+  shell.append(header);
+
+  shell.append(
     createHubDoors({
       settings,
       completedIds: state.completed,
@@ -301,9 +352,19 @@ export function renderHub(
     })
   );
 
-  card.append(createLastNotePanel(latestNote, "Last note"));
-  card.append(createMemoryTray(state.memories));
+  const lowerGrid = document.createElement("div");
+  lowerGrid.className = "cave-lower-grid";
 
+  const notePanel = createLastNotePanel(latestNote, "Last note");
+  notePanel.classList.add("cave-note-panel");
+
+  const memoryTray = createMemoryTray(state.memories);
+  memoryTray.classList.add("cave-memory-shelf");
+
+  lowerGrid.append(notePanel, memoryTray);
+  shell.append(lowerGrid);
+
+  main.append(shell);
   container.append(main);
 }
 
@@ -370,13 +431,13 @@ export function renderScene(
     const passNote = document.createElement("p");
     passNote.className = "font-story italic text-base opacity-85 border-l-2 pl-4";
     passNote.style.borderColor = "var(--accent)";
-    passNote.textContent = state.lastText;
+    appendStoryText(passNote, state.lastText, state.memories);
     card.append(passNote);
   }
 
   const gateText = document.createElement("p");
   gateText.className = "font-story text-xl leading-relaxed";
-  gateText.textContent = gate.text;
+  appendStoryText(gateText, gate.text, state.memories);
   card.append(gateText);
 
   const choiceList = document.createElement("div");
@@ -410,7 +471,11 @@ export function renderScene(
     keyHint.textContent = String(index + 1);
 
     const label = document.createElement("span");
-    label.textContent = choice.label;
+    if (choice.kind === "clue") {
+      label.textContent = choice.label;
+    } else {
+      appendStoryText(label, choice.label, state.memories);
+    }
 
     left.append(keyHint, label);
     button.append(left);
@@ -553,9 +618,9 @@ export function renderResult(container, setting, state, onContinue) {
   resultText.className = "font-story text-xl leading-relaxed";
 
   if (state.lastResult === "fail") {
-    appendClueHighlightedText(resultText, state.lastText);
+    appendClueHighlightedText(resultText, state.lastText, state.memories);
   } else {
-    resultText.textContent = state.lastText;
+    appendStoryText(resultText, state.lastText, state.memories);
   }
   card.append(resultText);
 
@@ -563,7 +628,9 @@ export function renderResult(container, setting, state, onContinue) {
     const fragmentBox = document.createElement("p");
     fragmentBox.className = "text-sm italic opacity-85 border-l-2 pl-4";
     fragmentBox.style.borderColor = "var(--accent)";
-    fragmentBox.textContent = `Fragment earned: "${setting.success.fragment}"`;
+    fragmentBox.append(document.createTextNode('Fragment earned: "'));
+    appendStoryText(fragmentBox, setting.success.fragment, state.memories);
+    fragmentBox.append(document.createTextNode('"'));
     card.append(fragmentBox);
   }
 
@@ -605,7 +672,7 @@ export function renderNote(container, setting, state, previousNote, onSubmit) {
   editor.textarea.focus();
 }
 
-export function renderFinal(container, _state, onChooseEnding) {
+export function renderFinal(container, state, onChooseEnding) {
   container.replaceChildren();
   const { main, card } = createLayout();
 
@@ -616,7 +683,7 @@ export function renderFinal(container, _state, onChooseEnding) {
 
   const keeperLine = document.createElement("p");
   keeperLine.className = "font-story text-xl leading-relaxed";
-  keeperLine.textContent = FINAL.keeper;
+  appendStoryText(keeperLine, FINAL.keeper, state.memories);
   card.append(keeperLine);
 
   const choices = document.createElement("div");
@@ -682,7 +749,7 @@ export function renderEnding(container, state, onPlayAgain) {
     const body = document.createElement("p");
     body.className = "font-story text-xl leading-relaxed";
     body.dataset.endingPart = "body";
-    body.textContent = endingData.text;
+    appendStoryText(body, endingData.text, state.memories);
     card.append(body);
   }
 

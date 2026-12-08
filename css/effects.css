@@ -556,6 +556,45 @@ body[data-reduced-motion="true"] .ink-bottle-fill {
   }
 }
 
+/* Story-forgets forgotten-word replacement styling and one-time glitch flicker. */
+.story-forgotten {
+  display: inline-block;
+  filter: blur(0.65px);
+  opacity: 0.86;
+}
+
+.story-forgotten.is-glitching {
+  animation: story-forgets-glitch 0.48s steps(2, end) 1;
+}
+
+@keyframes story-forgets-glitch {
+  0% {
+    opacity: 0.3;
+    transform: translate3d(-1.5px, 0, 0) skewX(-6deg);
+    filter: blur(2.2px);
+  }
+  25% {
+    opacity: 0.95;
+    transform: translate3d(1.5px, -0.5px, 0) skewX(5deg);
+    filter: blur(0.3px);
+  }
+  50% {
+    opacity: 0.45;
+    transform: translate3d(-1px, 0.5px, 0) skewX(-3deg);
+    filter: blur(1.8px);
+  }
+  75% {
+    opacity: 0.9;
+    transform: translate3d(0.75px, 0, 0) skewX(2deg);
+    filter: blur(0.9px);
+  }
+  100% {
+    opacity: 0.86;
+    transform: translate3d(0, 0, 0) skewX(0deg);
+    filter: blur(0.65px);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .memory-card.memory-polaroid {
     transition: none;
@@ -565,6 +604,12 @@ body[data-reduced-motion="true"] .ink-bottle-fill {
   }
   .spend-hold-btn.is-holding {
     animation: none;
+  }
+  .story-forgotten,
+  .story-forgotten.is-glitching {
+    filter: none;
+    animation: none;
+    opacity: 0.86;
   }
 }
 
@@ -578,4 +623,11 @@ body[data-reduced-motion="true"] .memory-card.memory-polaroid:not(.is-spent):hov
 
 body[data-reduced-motion="true"] .spend-hold-btn.is-holding {
   animation: none;
+}
+
+body[data-reduced-motion="true"] .story-forgotten,
+body[data-reduced-motion="true"] .story-forgotten.is-glitching {
+  filter: none;
+  animation: none;
+  opacity: 0.86;
 }
