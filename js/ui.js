@@ -11,7 +11,7 @@ export function prefersReducedMotion() {
     && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 
-function isReducedMotionEnabled() {
+export function isReducedMotionEnabled() {
   return (typeof document !== "undefined" && document.body?.dataset?.reducedMotion === "true")
     || prefersReducedMotion();
 }
@@ -474,15 +474,21 @@ export function renderEnding(container, state, onPlayAgain) {
 
   const header = document.createElement("header");
   header.className = "text-sm uppercase tracking-wider opacity-75";
+  header.dataset.endingPart = "header";
   header.textContent = "Ending";
   card.append(header);
 
   const title = document.createElement("h1");
   title.className = "font-story text-3xl font-semibold";
+  title.dataset.endingPart = "title";
   title.textContent = endingData.title;
   card.append(title);
 
   if (state.ending === "secret") {
+    const bodyGroup = document.createElement("div");
+    bodyGroup.className = "space-y-6";
+    bodyGroup.dataset.endingPart = "body";
+
     const list = document.createElement("div");
     list.className = "space-y-3";
     for (const note of state.notes) {
@@ -493,21 +499,24 @@ export function renderEnding(container, state, onPlayAgain) {
       item.textContent = note;
       list.append(item);
     }
-    card.append(list);
+    bodyGroup.append(list);
 
     const closing = document.createElement("p");
     closing.className = "font-story text-xl leading-relaxed italic";
     closing.textContent = "You were never alone in here.";
-    card.append(closing);
+    bodyGroup.append(closing);
+    card.append(bodyGroup);
   } else {
     const body = document.createElement("p");
     body.className = "font-story text-xl leading-relaxed";
+    body.dataset.endingPart = "body";
     body.textContent = endingData.text;
     card.append(body);
   }
 
   const playAgainBtn = document.createElement("button");
   playAgainBtn.type = "button";
+  playAgainBtn.dataset.endingPart = "actions";
   playAgainBtn.className = "px-6 py-3 rounded-lg border border-current/40 hover:border-current/80 transition font-medium";
   playAgainBtn.textContent = "Play again";
   playAgainBtn.addEventListener("click", onPlayAgain);
@@ -529,6 +538,7 @@ export function renderUtilityBar(container, { onNewGame, showStorageWarning }) {
   }
 
   const bar = document.createElement("div");
+  bar.dataset.utilityBar = "true";
   bar.className = "pt-2 flex items-center justify-end gap-2 text-xs";
 
   const newGameBtn = document.createElement("button");
