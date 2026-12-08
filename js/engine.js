@@ -1,4 +1,11 @@
-import { NOTE_MAX_CHARS, SETTINGS } from "./config.js";
+import {
+  KEEP_THRESHOLD,
+  MAX_LOOPS,
+  NOTE_MAX_CHARS,
+  SECRET_MIN_NOTES,
+  SECRET_WORD,
+  SETTINGS
+} from "./config.js";
 import { MEMORIES } from "./data/memories.js";
 import { clampNoteText, corruptNote as applyNoteCorruption } from "./notes.js";
 
@@ -7,7 +14,7 @@ let state = createInitialState();
 function createInitialState() {
   return {
     version: 1,
-    phase: "title",
+    phase: "hub",
     loop: 1,
     memories: MEMORIES.map(memory => ({ ...memory, keywords: [...memory.keywords], spent: false })),
     notes: [],
@@ -164,19 +171,51 @@ export function confirmResult() {
 export function submitNote(text) {
   state.notes.push(clampNoteText(text, NOTE_MAX_CHARS));
   state.loop += 1;
+  state.currentSetting = null;
+  state.gateIndex = 0;
+  state.lastResult = null;
+  state.lastText = "";
+  state.showSpendWarning = false;
 
-  // Phase 4 has no Hub yet: re-enter the current setting, or advance to the next uncompleted one.
-  const nextSetting =
-    (state.currentSetting && !state.completed.includes(state.currentSetting)
-      ? state.currentSetting
-      : SETTINGS.find(item => !state.completed.includes(item.id))?.id) ?? null;
-
-  if (nextSetting) {
-    enterSetting(nextSetting);
+  // Check fragments before the loop cap so completing the final setting on loop === MAX_LOOPS still unlocks the final door.
+  if (state.completed.length === SETTINGS.length) {
+    state.phase = "hub";
+  } else if (state.loop > MAX_LOOPS) {
+    state.ending = "fade";
+    state.phase = "ending";
   } else {
-    startNewGame();
-    enterSetting(SETTINGS[0].id);
+    state.phase = "hub";
   }
 
+  return state;
+}
+
+export function isFinalDoorUnlocked() {
+  return state.completed.length === SETTINGS.length;
+}
+
+export function enterFinalDoor() {
+  if (!isFinalDoorUnlocked()) {
+    return false;
+  }
+  state.phase = "final";
+  return true;
+}
+
+export function pickEnding(targetState, finalChoice) {
+  const unspent = targetState.memories.filter(m => !m.spent).length;
+  if (finalChoice === "remember" && unspent >= KEEP_THRESHOLD) {
+    const hits = targetState.notes.filter(n => n.toLowerCase().includes(SECRET_WORD)).length;
+    return hits >= SECRET_MIN_NOTES ? "secret" : "keep";
+  }
+  return "letgo";
+}
+
+export function chooseEnding(finalChoice) {
+  if (state.phase !== "final") {
+    return state;
+  }
+  state.ending = pickEnding(state, finalChoice);
+  state.phase = "ending";
   return state;
 }

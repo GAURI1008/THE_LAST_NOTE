@@ -56,6 +56,8 @@ test("Phase 2 test note is removed and failing then writing a clue unlocks clue 
 
   submitNote("Ask for the ember shelf");
   assert.equal(getState().loop, 2);
+  assert.equal(getState().phase, "hub");
+  assert.equal(enterSetting(SETTINGS[0].id), true);
   assert.equal(getState().phase, "scene");
   assert.equal(
     getGateChoices().some(choice => choice.kind === "clue"),
@@ -69,15 +71,18 @@ test("clue matching uses only the latest note after corruption", () => {
   enterSetting(SETTINGS[0].id);
 
   submitNote("ember");
+  enterSetting(SETTINGS[0].id);
   assert.equal(getGateChoices().some(choice => choice.kind === "clue"), true);
 
   // Writing a newer note without "ember" replaces the active note for clue matching.
   submitNote("lullaby");
+  enterSetting(SETTINGS[0].id);
   assert.equal(getGateChoices().some(choice => choice.kind === "clue"), false);
 
   // Spend "rain" (gate 1) and verify "rain" is corrupted in latestNoteCorrupted while "train" is not.
   chooseOption("spend:rain");
   submitNote("rain train ember");
+  enterSetting(SETTINGS[0].id);
   assert.equal(latestNoteCorrupted(), "████ train ember");
   assert.equal(getGateChoices().some(choice => choice.kind === "clue"), true);
 });

@@ -1,4 +1,6 @@
-import { NOTE_MAX_CHARS } from "./config.js";
+import { MAX_LOOPS, NOTE_MAX_CHARS } from "./config.js";
+import { ENDINGS, FINAL } from "./data/endings.js";
+import { createHubDoors } from "./hub.js";
 import { createNoteEditor } from "./notes.js";
 
 function appendClueHighlightedText(parent, text) {
@@ -123,6 +125,53 @@ function createLastNotePanel(noteText, headingText = "Last note") {
   return panel;
 }
 
+export function renderHub(
+  container,
+  settings,
+  state,
+  latestNote,
+  finalUnlocked,
+  onEnterSetting,
+  onEnterFinal
+) {
+  container.replaceChildren();
+  const { main, card } = createLayout();
+
+  const header = document.createElement("header");
+  header.className = "flex items-center justify-between text-sm uppercase tracking-wider opacity-75";
+
+  const title = document.createElement("span");
+  title.textContent = "The Hub";
+
+  const loopLabel = document.createElement("span");
+  loopLabel.textContent = `Loop ${state.loop} / ${MAX_LOOPS}`;
+
+  header.append(title, loopLabel);
+  card.append(header);
+
+  const intro = document.createElement("p");
+  intro.className = "font-story text-lg leading-relaxed opacity-90";
+  intro.textContent = finalUnlocked
+    ? "All fragments are in place. The centre door stands open."
+    : "Choose a memory door to enter.";
+  card.append(intro);
+
+  card.append(
+    createHubDoors({
+      settings,
+      completedIds: state.completed,
+      finalUnlocked,
+      onEnterSetting,
+      onEnterFinal
+    })
+  );
+
+  card.append(createLastNotePanel(latestNote, "Last note"));
+  card.append(createMemoryTray(state.memories));
+
+  container.append(main);
+}
+
 export function renderScene(container, setting, state, gate, choices, onChoose, latestNote = "") {
   container.replaceChildren();
   const { main, card } = createLayout();
@@ -134,7 +183,7 @@ export function renderScene(container, setting, state, gate, choices, onChoose, 
   title.textContent = `${setting.door.icon} ${setting.title}`;
 
   const progress = document.createElement("span");
-  progress.textContent = `Gate ${state.gateIndex + 1} / ${setting.gates.length}`;
+  progress.textContent = `Gate ${state.gateIndex + 1} / ${setting.gates.length} · Loop ${state.loop} / ${MAX_LOOPS}`;
 
   header.append(title, progress);
   card.append(header);
@@ -247,7 +296,7 @@ export function renderNote(container, setting, state, previousNote, onSubmit) {
   title.textContent = `${setting.door.icon} ${setting.title}`;
 
   const loopLabel = document.createElement("span");
-  loopLabel.textContent = `Loop ${state.loop}`;
+  loopLabel.textContent = `Loop ${state.loop} / ${MAX_LOOPS}`;
 
   header.append(title, loopLabel);
   card.append(header);
@@ -263,4 +312,85 @@ export function renderNote(container, setting, state, previousNote, onSubmit) {
 
   container.append(main);
   editor.textarea.focus();
+}
+
+export function renderFinal(container, _state, onChooseEnding) {
+  container.replaceChildren();
+  const { main, card } = createLayout();
+
+  const header = document.createElement("header");
+  header.className = "text-sm uppercase tracking-wider opacity-75";
+  header.textContent = "The Final Door";
+  card.append(header);
+
+  const keeperLine = document.createElement("p");
+  keeperLine.className = "font-story text-xl leading-relaxed";
+  keeperLine.textContent = FINAL.keeper;
+  card.append(keeperLine);
+
+  const choices = document.createElement("div");
+  choices.className = "flex flex-col sm:flex-row gap-3 pt-2";
+
+  for (const choice of FINAL.choices) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.dataset.finalChoice = choice.id;
+    button.className = "flex-1 px-6 py-4 rounded-lg border border-current/40 hover:border-current/80 transition font-medium text-center";
+    button.textContent = choice.label;
+    button.addEventListener("click", () => onChooseEnding(choice.id));
+    choices.append(button);
+  }
+
+  card.append(choices);
+  container.append(main);
+}
+
+export function renderEnding(container, state, onPlayAgain) {
+  container.replaceChildren();
+  const { main, card } = createLayout();
+
+  const endingData = ENDINGS[state.ending] ?? ENDINGS.letgo;
+
+  const header = document.createElement("header");
+  header.className = "text-sm uppercase tracking-wider opacity-75";
+  header.textContent = "Ending";
+  card.append(header);
+
+  const title = document.createElement("h1");
+  title.className = "font-story text-3xl font-semibold";
+  title.textContent = endingData.title;
+  card.append(title);
+
+  if (state.ending === "secret") {
+    const list = document.createElement("div");
+    list.className = "space-y-3";
+    for (const note of state.notes) {
+      if (!note) continue;
+      const item = document.createElement("p");
+      item.className = "font-note text-2xl leading-snug border-l-2 pl-4";
+      item.style.borderColor = "var(--accent)";
+      item.textContent = note;
+      list.append(item);
+    }
+    card.append(list);
+
+    const closing = document.createElement("p");
+    closing.className = "font-story text-xl leading-relaxed italic";
+    closing.textContent = "You were never alone in here.";
+    card.append(closing);
+  } else {
+    const body = document.createElement("p");
+    body.className = "font-story text-xl leading-relaxed";
+    body.textContent = endingData.text;
+    card.append(body);
+  }
+
+  const playAgainBtn = document.createElement("button");
+  playAgainBtn.type = "button";
+  playAgainBtn.className = "px-6 py-3 rounded-lg border border-current/40 hover:border-current/80 transition font-medium";
+  playAgainBtn.textContent = "Play again";
+  playAgainBtn.addEventListener("click", onPlayAgain);
+  card.append(playAgainBtn);
+
+  container.append(main);
 }
