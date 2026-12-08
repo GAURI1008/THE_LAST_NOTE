@@ -1,8 +1,9 @@
+import HOSPITAL from "./data/hospital.js";
 import LIBRARY from "./data/library.js";
 import SHIP from "./data/ship.js";
+import TRAIN from "./data/train.js";
 
-// Phase 2 MVP uses [LIBRARY, SHIP]; remaining settings are added in later phases.
-export const SETTINGS = [LIBRARY, SHIP];
+export const SETTINGS = [SHIP, HOSPITAL, LIBRARY, TRAIN];
 
 export const NOTE_MAX_CHARS = 80;
 export const KEEP_THRESHOLD = 3; // min unspent cards for "Keep Yourself"
