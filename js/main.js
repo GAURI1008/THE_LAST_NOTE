@@ -1,5 +1,7 @@
 import { EFFECTS, SETTINGS } from "./config.js";
 import { renderDebugPanel } from "./debug.js";
+import { clearCandleCounter, renderCandleCounter } from "./effects/candles.js";
+import { clearCandlelight, renderCandlelight } from "./effects/candlelight.js";
 import { applyEndingPayoff, clearEndingEffects } from "./effects/endingPayoffs.js";
 import {
   chooseEnding,
@@ -207,9 +209,17 @@ function render() {
     if (EFFECTS.colourDrain) {
       applyColourDrain(state.memories);
     }
+    if (EFFECTS.candlelight) {
+      renderCandlelight();
+    } else {
+      clearCandlelight();
+    }
+  } else {
+    clearCandlelight();
   }
 
   if (showTitle) {
+    clearCandleCounter();
     renderTitle(app, {
       hasSave,
       reducedMotion,
@@ -246,6 +256,14 @@ function render() {
   }
 
   renderExtras();
+
+  const showCandles = EFFECTS.candles
+    && (state.phase === "hub" || state.phase === "scene" || state.phase === "note");
+  if (showCandles) {
+    renderCandleCounter({ loop: state.loop });
+  } else {
+    clearCandleCounter();
+  }
 
   if (isEndingScreen && EFFECTS.endingPayoffs) {
     applyEndingPayoff({

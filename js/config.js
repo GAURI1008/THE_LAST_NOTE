@@ -14,5 +14,7 @@ export const SECRET_MIN_NOTES = 3;
 
 export const EFFECTS = {
   colourDrain: true,
-  endingPayoffs: true
+  endingPayoffs: true,
+  candles: true,
+  candlelight: true
 };

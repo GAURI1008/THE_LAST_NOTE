@@ -1,0 +1,67 @@
+/* Cursor candlelight overlay and atmospheric visibility adjustments. */
+
+#candlelight-layer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 15;
+  --mx: 50vw;
+  --my: 50vh;
+  --candle-radius: clamp(210px, 42vw, 320px);
+  --candle-flicker: 1;
+  background: radial-gradient(
+    circle calc(var(--candle-radius) * var(--candle-flicker)) at var(--mx) var(--my),
+    color-mix(in srgb, var(--accent) 8%, rgba(255, 224, 165, 0.05)) 0%,
+    rgba(0, 0, 0, 0.08) 38%,
+    rgba(0, 0, 0, 0.34) 72%,
+    rgba(0, 0, 0, 0.52) 100%
+  );
+}
+
+#candlelight-layer.is-reduced-motion,
+body[data-reduced-motion="true"] #candlelight-layer {
+  background: radial-gradient(
+    circle farthest-side at 50% 50%,
+    rgba(0, 0, 0, 0) 25%,
+    rgba(0, 0, 0, 0.24) 70%,
+    rgba(0, 0, 0, 0.48) 100%
+  );
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #candlelight-layer {
+    background: radial-gradient(
+      circle farthest-side at 50% 50%,
+      rgba(0, 0, 0, 0) 25%,
+      rgba(0, 0, 0, 0.24) 70%,
+      rgba(0, 0, 0, 0.48) 100%
+    );
+  }
+}
+
+/* Hub doors keep a faint glow outside the candlelight pool. */
+body.has-candlelight .hub-door:not(:disabled) {
+  border-color: color-mix(in srgb, var(--door-accent, var(--accent)) 45%, transparent);
+  box-shadow:
+    0 0 14px color-mix(in srgb, var(--door-accent, var(--accent)) 22%, transparent),
+    inset 0 0 10px color-mix(in srgb, var(--door-accent, var(--accent)) 8%, transparent);
+}
+
+/* Keep keyboard focus outlines clearly visible through the dark overlay and at max drain. */
+body.has-candlelight button:focus-visible,
+body.has-candlelight textarea:focus-visible,
+body.has-candlelight input:focus-visible {
+  outline: 2px solid color-mix(in srgb, #ffffff 48%, var(--accent));
+  outline-offset: 3px;
+  box-shadow:
+    0 0 0 3px color-mix(in srgb, var(--bg) 75%, transparent),
+    0 0 16px color-mix(in srgb, #ffffff 36%, var(--accent));
+}
+
+body.has-candlelight .hub-door:not(:disabled):focus-visible {
+  border-color: color-mix(in srgb, #ffffff 45%, var(--door-accent, var(--accent)));
+  box-shadow:
+    0 0 0 3px color-mix(in srgb, var(--bg) 75%, transparent),
+    0 0 20px color-mix(in srgb, #ffffff 30%, var(--door-accent, var(--accent))),
+    inset 0 0 12px color-mix(in srgb, var(--door-accent, var(--accent)) 18%, transparent);
+}
