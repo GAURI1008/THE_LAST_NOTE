@@ -1,8 +1,15 @@
 import { SETTINGS } from "./config.js";
+import { renderDebugPanel } from "./debug.js";
 import {
   chooseEnding,
   chooseOption,
   confirmResult,
+  consumeStorageWarning,
+  debugClearSave,
+  debugCompleteCurrentSetting,
+  debugSetLoop,
+  debugSkipToFinalDoor,
+  debugSpendAllCards,
   enterFinalDoor,
   enterSetting,
   getCurrentGate,
@@ -10,6 +17,7 @@ import {
   getState,
   isFinalDoorUnlocked,
   latestNoteCorrupted,
+  loadGame,
   startNewGame,
   submitNote
 } from "./engine.js";
@@ -19,10 +27,12 @@ import {
   renderHub,
   renderNote,
   renderResult,
-  renderScene
+  renderScene,
+  renderUtilityBar
 } from "./ui.js";
 
 const app = document.getElementById("app");
+const isDebugMode = new URLSearchParams(window.location.search).get("debug") === "1";
 
 function handleEnterSetting(settingId) {
   enterSetting(settingId);
@@ -59,6 +69,48 @@ function handlePlayAgain() {
   render();
 }
 
+function handleDebugSpendAll() {
+  debugSpendAllCards();
+  render();
+}
+
+function handleDebugCompleteSetting() {
+  debugCompleteCurrentSetting();
+  render();
+}
+
+function handleDebugSkipToFinal() {
+  debugSkipToFinalDoor();
+  render();
+}
+
+function handleDebugSetLoop(loopValue) {
+  debugSetLoop(loopValue);
+  render();
+}
+
+function handleDebugClearSave() {
+  debugClearSave();
+  render();
+}
+
+function renderExtras() {
+  renderUtilityBar(app, {
+    onNewGame: handlePlayAgain,
+    showStorageWarning: consumeStorageWarning()
+  });
+
+  if (isDebugMode) {
+    renderDebugPanel(app, getState(), {
+      onSpendAll: handleDebugSpendAll,
+      onCompleteSetting: handleDebugCompleteSetting,
+      onSkipToFinal: handleDebugSkipToFinal,
+      onSetLoop: handleDebugSetLoop,
+      onClearSave: handleDebugClearSave
+    });
+  }
+}
+
 function render() {
   const state = getState();
   const setting = SETTINGS.find(item => item.id === state.currentSetting) ?? null;
@@ -75,35 +127,24 @@ function render() {
       handleEnterSetting,
       handleEnterFinal
     );
-    return;
-  }
-
-  if (state.phase === "result" && setting) {
+  } else if (state.phase === "result" && setting) {
     renderResult(app, setting, state, handleContinue);
-    return;
-  }
-
-  if (state.phase === "note" && setting) {
+  } else if (state.phase === "note" && setting) {
     renderNote(app, setting, state, latestNoteCorrupted(), handleSealNote);
-    return;
-  }
-
-  if (state.phase === "final") {
+  } else if (state.phase === "final") {
     renderFinal(app, state, handleChooseEnding);
-    return;
-  }
-
-  if (state.phase === "ending") {
+  } else if (state.phase === "ending") {
     renderEnding(app, state, handlePlayAgain);
-    return;
+  } else {
+    const gate = getCurrentGate();
+    const choices = getGateChoices();
+    if (gate && setting) {
+      renderScene(app, setting, state, gate, choices, handleChoose, latestNoteCorrupted());
+    }
   }
 
-  const gate = getCurrentGate();
-  const choices = getGateChoices();
-  if (gate && setting) {
-    renderScene(app, setting, state, gate, choices, handleChoose, latestNoteCorrupted());
-  }
+  renderExtras();
 }
 
-startNewGame();
+loadGame();
 render();

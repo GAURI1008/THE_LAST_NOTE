@@ -394,3 +394,64 @@ export function renderEnding(container, state, onPlayAgain) {
 
   container.append(main);
 }
+
+export function renderUtilityBar(container, { onNewGame, showStorageWarning }) {
+  const host = container.querySelector("main > section") ?? container;
+
+  if (showStorageWarning) {
+    const notice = document.createElement("p");
+    notice.setAttribute("role", "status");
+    notice.dataset.storageWarning = "true";
+    notice.className = "text-xs px-3 py-2 rounded border border-current/30 opacity-80";
+    notice.textContent = "Progress won't be saved.";
+    host.append(notice);
+  }
+
+  const bar = document.createElement("div");
+  bar.className = "pt-2 flex items-center justify-end gap-2 text-xs";
+
+  const newGameBtn = document.createElement("button");
+  newGameBtn.type = "button";
+  newGameBtn.dataset.newGame = "true";
+  newGameBtn.className = "px-3 py-1.5 rounded border border-current/25 hover:border-current/70 opacity-75 hover:opacity-100 transition";
+  newGameBtn.textContent = "New Game";
+
+  const confirmBox = document.createElement("span");
+  confirmBox.className = "hidden items-center gap-2";
+
+  const promptText = document.createElement("span");
+  promptText.className = "opacity-75";
+  promptText.textContent = "Reset progress?";
+
+  const confirmBtn = document.createElement("button");
+  confirmBtn.type = "button";
+  confirmBtn.dataset.confirmNewGame = "true";
+  confirmBtn.className = "px-2.5 py-1 rounded border border-current/50 hover:border-current font-medium transition";
+  confirmBtn.textContent = "Confirm";
+
+  const cancelBtn = document.createElement("button");
+  cancelBtn.type = "button";
+  cancelBtn.dataset.cancelNewGame = "true";
+  cancelBtn.className = "px-2.5 py-1 rounded border border-current/20 opacity-70 hover:opacity-100 transition";
+  cancelBtn.textContent = "Cancel";
+
+  newGameBtn.addEventListener("click", () => {
+    newGameBtn.classList.add("hidden");
+    confirmBox.classList.remove("hidden");
+    confirmBox.classList.add("flex");
+  });
+
+  cancelBtn.addEventListener("click", () => {
+    confirmBox.classList.add("hidden");
+    confirmBox.classList.remove("flex");
+    newGameBtn.classList.remove("hidden");
+  });
+
+  confirmBtn.addEventListener("click", () => {
+    onNewGame();
+  });
+
+  confirmBox.append(promptText, confirmBtn, cancelBtn);
+  bar.append(newGameBtn, confirmBox);
+  host.append(bar);
+}
