@@ -1,5 +1,7 @@
-import { EFFECTS, MAX_LOOPS, NOTE_MAX_CHARS } from "./config.js";
+import { EFFECTS, HOLD_SPEND_MS, MAX_LOOPS, NOTE_MAX_CHARS } from "./config.js";
 import { ENDINGS, FINAL } from "./data/endings.js";
+import { attachHoldToSpend } from "./effects/holdToSpend.js";
+import { buildPolaroidCardContent } from "./effects/polaroidCards.js";
 import { createHubDoors } from "./hub.js";
 import { createNoteEditor } from "./notes.js";
 
@@ -16,7 +18,7 @@ export function isReducedMotionEnabled() {
     || prefersReducedMotion();
 }
 
-function announceToScreenReader(message) {
+export function announceToScreenReader(message) {
   if (typeof document === "undefined" || !message) return;
   let announcer = document.getElementById("sr-announcer");
   if (!announcer) {
@@ -102,17 +104,20 @@ function createMemoryTray(memories) {
   section.append(heading);
 
   const grid = document.createElement("div");
-  grid.className = "grid grid-cols-2 sm:grid-cols-3 gap-2.5";
+  grid.className = EFFECTS.polaroidCards
+    ? "grid grid-cols-2 sm:grid-cols-3 gap-3.5 pt-1"
+    : "grid grid-cols-2 sm:grid-cols-3 gap-2.5";
   grid.setAttribute("role", "list");
 
   const isFirstRender = knownSpentIds === null;
   const previousSpent = knownSpentIds ?? new Set();
-  const reduceMotion = isReducedMotionEnabled();
   const newlySpentNames = [];
 
   for (const memory of memories) {
     const card = document.createElement("div");
-    card.className = "memory-card rounded-lg border border-current/20 px-3 py-2.5 flex flex-col gap-1";
+    card.className = EFFECTS.polaroidCards
+      ? "memory-card flex flex-col"
+      : "memory-card rounded-lg border border-current/20 px-3 py-2.5 flex flex-col gap-1";
     card.setAttribute("role", "listitem");
     card.dataset.memoryId = memory.id;
     card.dataset.spent = String(memory.spent);
@@ -123,32 +128,31 @@ function createMemoryTray(memories) {
       if (newlySpent) {
         newlySpentNames.push(memory.text);
       }
-      if (newlySpent && !reduceMotion) {
-        // Defer .is-spent one frame so the 1s CSS dissolve transition plays after re-render.
-        requestAnimationFrame(() => requestAnimationFrame(() => card.classList.add("is-spent")));
-      } else {
-        card.classList.add("is-spent");
-      }
+      card.classList.add("is-spent");
     }
 
-    const top = document.createElement("div");
-    top.className = "flex items-center gap-2 text-sm";
+    if (EFFECTS.polaroidCards) {
+      buildPolaroidCardContent(card, memory);
+    } else {
+      const top = document.createElement("div");
+      top.className = "flex items-center gap-2 text-sm";
 
-    const icon = document.createElement("span");
-    icon.textContent = memory.icon;
-    icon.setAttribute("aria-hidden", "true");
+      const icon = document.createElement("span");
+      icon.textContent = memory.icon;
+      icon.setAttribute("aria-hidden", "true");
 
-    const label = document.createElement("span");
-    label.textContent = memory.text;
+      const label = document.createElement("span");
+      label.textContent = memory.text;
 
-    top.append(icon, label);
-    card.append(top);
+      top.append(icon, label);
+      card.append(top);
 
-    if (memory.spent) {
-      const status = document.createElement("span");
-      status.className = "text-[11px] uppercase tracking-wider italic opacity-80";
-      status.textContent = "forgotten";
-      card.append(status);
+      if (memory.spent) {
+        const status = document.createElement("span");
+        status.className = "text-[11px] uppercase tracking-wider italic opacity-80";
+        status.textContent = "forgotten";
+        card.append(status);
+      }
     }
 
     grid.append(card);
@@ -201,7 +205,10 @@ function createLastNotePanel(noteText, headingText = "Last note") {
   return panel;
 }
 
-export function renderTitle(container, { hasSave, reducedMotion, onStart, onToggleReducedMotion }) {
+export function renderTitle(
+  container,
+  { hasSave, reducedMotion, quickSpend = false, onStart, onToggleReducedMotion, onToggleQuickSpend }
+) {
   container.replaceChildren();
   const { main, card } = createLayout();
 
@@ -239,7 +246,17 @@ export function renderTitle(container, { hasSave, reducedMotion, onStart, onTogg
   motionBtn.textContent = `Reduced motion: ${reducedMotion ? "On" : "Off"}`;
   motionBtn.addEventListener("click", onToggleReducedMotion);
 
-  actions.append(startBtn, motionBtn);
+  const quickSpendBtn = document.createElement("button");
+  quickSpendBtn.type = "button";
+  quickSpendBtn.dataset.quickSpendToggle = "true";
+  quickSpendBtn.setAttribute("aria-pressed", String(quickSpend));
+  quickSpendBtn.className = "px-4 py-3 rounded-lg border border-current/25 hover:border-current/70 text-sm opacity-80 hover:opacity-100 transition";
+  quickSpendBtn.textContent = `Quick spend: ${quickSpend ? "On" : "Off"}`;
+  if (onToggleQuickSpend) {
+    quickSpendBtn.addEventListener("click", onToggleQuickSpend);
+  }
+
+  actions.append(startBtn, motionBtn, quickSpendBtn);
   card.append(actions);
   container.append(main);
 }
@@ -290,7 +307,41 @@ export function renderHub(
   container.append(main);
 }
 
-export function renderScene(container, setting, state, gate, choices, onChoose, latestNote = "") {
+function createHoldProgressRing() {
+  const svgNS = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(svgNS, "svg");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("width", "20");
+  svg.setAttribute("height", "20");
+  svg.setAttribute("aria-hidden", "true");
+  svg.classList.add("spend-hold-ring");
+
+  const track = document.createElementNS(svgNS, "circle");
+  track.setAttribute("cx", "12");
+  track.setAttribute("cy", "12");
+  track.setAttribute("r", "9");
+  track.classList.add("spend-hold-track");
+
+  const progress = document.createElementNS(svgNS, "circle");
+  progress.setAttribute("cx", "12");
+  progress.setAttribute("cy", "12");
+  progress.setAttribute("r", "9");
+  progress.classList.add("spend-hold-progress");
+
+  svg.append(track, progress);
+  return svg;
+}
+
+export function renderScene(
+  container,
+  setting,
+  state,
+  gate,
+  choices,
+  onChoose,
+  latestNote = "",
+  { quickSpend = false } = {}
+) {
   container.replaceChildren();
   const { main, card } = createLayout();
 
@@ -331,6 +382,17 @@ export function renderScene(container, setting, state, gate, choices, onChoose, 
   const choiceList = document.createElement("div");
   choiceList.className = "flex flex-col gap-3 pt-2";
 
+  const closeAllQuickConfirms = () => {
+    choiceList.querySelectorAll(".spend-confirm-row").forEach(row => {
+      row.classList.add("hidden");
+      row.classList.remove("flex");
+    });
+    choiceList.querySelectorAll('[data-choice-kind="spend"]').forEach(btn => {
+      btn.dataset.confirming = "false";
+      btn.setAttribute("aria-expanded", "false");
+    });
+  };
+
   choices.forEach((choice, index) => {
     const button = document.createElement("button");
     button.type = "button";
@@ -355,16 +417,111 @@ export function renderScene(container, setting, state, gate, choices, onChoose, 
 
     if (choice.kind === "clue") {
       const badge = document.createElement("span");
-      badge.className = "text-xs uppercase tracking-wider px-2 py-0.5 rounded";
+      badge.className = "text-xs uppercase tracking-wider px-2 py-0.5 rounded shrink-0";
       badge.style.backgroundColor = "color-mix(in srgb, var(--accent) 20%, transparent)";
       badge.style.color = "var(--accent)";
       badge.textContent = "Clue";
       button.append(badge);
-    } else if (choice.kind === "spend") {
+      button.addEventListener("click", () => onChoose(choice.id));
+      choiceList.append(button);
+      return;
+    }
+
+    if (choice.kind === "spend") {
+      const useHold = EFFECTS.holdToSpend && !quickSpend;
+      const right = document.createElement("span");
+      right.className = "flex items-center gap-2 shrink-0";
+
       const badge = document.createElement("span");
       badge.className = "text-xs uppercase tracking-wider opacity-65";
-      badge.textContent = "Memory";
-      button.append(badge);
+      badge.textContent = useHold ? "Hold" : "Memory";
+      right.append(badge);
+
+      if (useHold) {
+        button.classList.add("spend-hold-btn");
+        button.dataset.spendMode = "hold";
+        right.append(createHoldProgressRing());
+        button.append(right);
+        attachHoldToSpend(button, {
+          durationMs: HOLD_SPEND_MS,
+          onConfirm: () => onChoose(choice.id)
+        });
+        choiceList.append(button);
+        return;
+      }
+
+      button.append(right);
+
+      if (quickSpend) {
+        button.dataset.spendMode = "quick";
+        button.dataset.confirming = "false";
+        button.setAttribute("aria-expanded", "false");
+
+        const wrapper = document.createElement("div");
+        wrapper.className = "space-y-2";
+
+        const confirmRow = document.createElement("div");
+        confirmRow.className = "spend-confirm-row hidden items-center justify-between gap-2 px-4 py-2.5 rounded-lg border text-xs";
+        confirmRow.dataset.spendConfirmFor = String(index + 1);
+
+        const promptText = document.createElement("span");
+        promptText.className = "opacity-85";
+        promptText.textContent = "Spend this memory permanently?";
+
+        const confirmActions = document.createElement("span");
+        confirmActions.className = "flex items-center gap-2 shrink-0";
+
+        const confirmBtn = document.createElement("button");
+        confirmBtn.type = "button";
+        confirmBtn.dataset.confirmSpend = choice.id;
+        confirmBtn.className = "px-3 py-1 rounded border border-current/55 hover:border-current font-medium transition";
+        confirmBtn.style.borderColor = "var(--accent)";
+        confirmBtn.textContent = "Confirm spend";
+
+        const cancelBtn = document.createElement("button");
+        cancelBtn.type = "button";
+        cancelBtn.dataset.cancelSpend = choice.id;
+        cancelBtn.className = "px-2.5 py-1 rounded border border-current/25 opacity-75 hover:opacity-100 transition";
+        cancelBtn.textContent = "Cancel";
+
+        button.addEventListener("click", () => {
+          if (button.dataset.confirming === "true") {
+            onChoose(choice.id);
+            return;
+          }
+          closeAllQuickConfirms();
+          button.dataset.confirming = "true";
+          button.setAttribute("aria-expanded", "true");
+          confirmRow.classList.remove("hidden");
+          confirmRow.classList.add("flex");
+          confirmBtn.focus();
+        });
+
+        confirmBtn.addEventListener("click", () => onChoose(choice.id));
+
+        const cancelConfirm = () => {
+          closeAllQuickConfirms();
+          button.focus();
+        };
+
+        cancelBtn.addEventListener("click", cancelConfirm);
+        confirmRow.addEventListener("keydown", event => {
+          if (event.key === "Escape") {
+            event.preventDefault();
+            cancelConfirm();
+          }
+        });
+
+        confirmActions.append(confirmBtn, cancelBtn);
+        confirmRow.append(promptText, confirmActions);
+        wrapper.append(button, confirmRow);
+        choiceList.append(wrapper);
+        return;
+      }
+
+      button.addEventListener("click", () => onChoose(choice.id));
+      choiceList.append(button);
+      return;
     }
 
     button.addEventListener("click", () => onChoose(choice.id));
@@ -540,7 +697,10 @@ export function renderEnding(container, state, onPlayAgain) {
   container.append(main);
 }
 
-export function renderUtilityBar(container, { onNewGame, showStorageWarning }) {
+export function renderUtilityBar(
+  container,
+  { onNewGame, showStorageWarning, quickSpend = false, onToggleQuickSpend }
+) {
   const host = container.querySelector("main > section") ?? container;
 
   if (showStorageWarning) {
@@ -554,7 +714,18 @@ export function renderUtilityBar(container, { onNewGame, showStorageWarning }) {
 
   const bar = document.createElement("div");
   bar.dataset.utilityBar = "true";
-  bar.className = "pt-2 flex items-center justify-end gap-2 text-xs";
+  bar.className = "pt-2 flex flex-wrap items-center justify-end gap-2 text-xs";
+
+  if (onToggleQuickSpend) {
+    const quickSpendBtn = document.createElement("button");
+    quickSpendBtn.type = "button";
+    quickSpendBtn.dataset.quickSpendToggle = "true";
+    quickSpendBtn.setAttribute("aria-pressed", String(quickSpend));
+    quickSpendBtn.className = "px-3 py-1.5 rounded border border-current/25 hover:border-current/70 opacity-75 hover:opacity-100 transition";
+    quickSpendBtn.textContent = `Quick spend: ${quickSpend ? "On" : "Off"}`;
+    quickSpendBtn.addEventListener("click", onToggleQuickSpend);
+    bar.append(quickSpendBtn);
+  }
 
   const newGameBtn = document.createElement("button");
   newGameBtn.type = "button";

@@ -1,4 +1,5 @@
-import { NOTE_MAX_CHARS } from "./config.js";
+import { EFFECTS, NOTE_MAX_CHARS } from "./config.js";
+import { createInkBottle } from "./effects/inkBottle.js";
 
 function escapeRegExp(value) {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -24,7 +25,8 @@ export function clampNoteText(text, maxChars = NOTE_MAX_CHARS) {
 }
 
 export function formatNoteCounter(length, maxChars = NOTE_MAX_CHARS) {
-  return `${length} / ${maxChars}`;
+  const remaining = Math.max(0, maxChars - length);
+  return `${remaining} ${remaining === 1 ? "character" : "characters"} left`;
 }
 
 /**
@@ -44,13 +46,16 @@ export function createNoteEditor({ maxChars = NOTE_MAX_CHARS, onSubmit }) {
   textarea.maxLength = maxChars;
   textarea.placeholder = "Write a clue to remember (or leave blank)...";
   textarea.setAttribute("aria-label", "Note for your next self");
+  textarea.dataset.notePaper = "true";
   textarea.className = "font-note text-2xl w-full rounded-lg border border-current/30 bg-transparent px-4 py-3 focus:border-current/80 resize-none";
 
   const footer = document.createElement("div");
   footer.className = "flex items-center justify-between gap-4";
 
+  const inkBottle = EFFECTS.inkBottle ? createInkBottle() : null;
+
   const counter = document.createElement("span");
-  counter.className = "text-xs tabular-nums opacity-70";
+  counter.className = EFFECTS.inkBottle ? "sr-only" : "text-xs tabular-nums opacity-70";
   counter.setAttribute("aria-live", "polite");
   counter.textContent = formatNoteCounter(0, maxChars);
 
@@ -65,6 +70,7 @@ export function createNoteEditor({ maxChars = NOTE_MAX_CHARS, onSubmit }) {
       textarea.value = clampNoteText(textarea.value, maxChars);
     }
     counter.textContent = formatNoteCounter(textarea.value.length, maxChars);
+    inkBottle?.update(textarea.value.length, maxChars);
   };
 
   const handleSeal = () => {
@@ -81,7 +87,11 @@ export function createNoteEditor({ maxChars = NOTE_MAX_CHARS, onSubmit }) {
   });
   submitButton.addEventListener("click", handleSeal);
 
-  footer.append(counter, submitButton);
+  if (inkBottle) {
+    footer.append(inkBottle.element, counter, submitButton);
+  } else {
+    footer.append(counter, submitButton);
+  }
   wrapper.append(label, textarea, footer);
 
   return { element: wrapper, textarea, counter, submitButton };
