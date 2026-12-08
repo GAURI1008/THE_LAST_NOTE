@@ -69,8 +69,24 @@ button:focus-visible {
   filter: blur(2px) grayscale(1);
 }
 
+@keyframes corrupt-flicker {
+  0%, 100% {
+    opacity: 0.85;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+
+.corrupted-block {
+  animation: corrupt-flicker 2.4s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .memory-card {
     transition: none;
+  }
+  .corrupted-block {
+    animation: none;
   }
 }

@@ -1,8 +1,6 @@
-import { SETTINGS } from "./config.js";
+import { NOTE_MAX_CHARS, SETTINGS } from "./config.js";
 import { MEMORIES } from "./data/memories.js";
-
-// Temporary test note for Phase 2 so clue matching can be verified before Phase 4 (Notes).
-const PHASE2_TEST_NOTE = "ember";
+import { clampNoteText, corruptNote as applyNoteCorruption } from "./notes.js";
 
 let state = createInitialState();
 
@@ -12,7 +10,7 @@ function createInitialState() {
     phase: "title",
     loop: 1,
     memories: MEMORIES.map(memory => ({ ...memory, keywords: [...memory.keywords], spent: false })),
-    notes: [PHASE2_TEST_NOTE],
+    notes: [],
     completed: [],
     fragments: [],
     currentSetting: null,
@@ -23,10 +21,6 @@ function createInitialState() {
     showSpendWarning: false,
     ending: null
   };
-}
-
-function escapeRegExp(value) {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
 function findCurrentSetting() {
@@ -63,15 +57,7 @@ export function getCurrentGate() {
 }
 
 export function corruptNote(note, memories = state.memories) {
-  let out = note;
-  for (const mem of memories.filter(m => m.spent)) {
-    for (const word of mem.keywords) {
-      // Word boundaries prevent partial matches like "rain" corrupting "train".
-      const re = new RegExp(`\\b${escapeRegExp(word)}\\b`, "gi");
-      out = out.replace(re, match => "█".repeat(match.length));
-    }
-  }
-  return out;
+  return applyNoteCorruption(note, memories);
 }
 
 export function latestNoteCorrupted() {
@@ -171,17 +157,26 @@ export function chooseOption(choiceId) {
 
 export function confirmResult() {
   state.showSpendWarning = false;
+  state.phase = "note";
+  return state;
+}
 
-  // Phase 2 has no Note or Hub screens yet, so Continue loops back to gate 1 for testing.
-  if (state.lastResult === "success") {
+export function submitNote(text) {
+  state.notes.push(clampNoteText(text, NOTE_MAX_CHARS));
+  state.loop += 1;
+
+  // Phase 4 has no Hub yet: re-enter the current setting, or advance to the next uncompleted one.
+  const nextSetting =
+    (state.currentSetting && !state.completed.includes(state.currentSetting)
+      ? state.currentSetting
+      : SETTINGS.find(item => !state.completed.includes(item.id))?.id) ?? null;
+
+  if (nextSetting) {
+    enterSetting(nextSetting);
+  } else {
     startNewGame();
     enterSetting(SETTINGS[0].id);
-    return state;
   }
 
-  state.gateIndex = 0;
-  state.phase = "scene";
-  state.lastResult = null;
-  state.lastText = "";
   return state;
 }

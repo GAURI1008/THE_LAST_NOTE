@@ -1,3 +1,6 @@
+import { NOTE_MAX_CHARS } from "./config.js";
+import { createNoteEditor } from "./notes.js";
+
 function appendClueHighlightedText(parent, text) {
   const parts = text.split(/(\[\[.*?\]\])/g);
   for (const part of parts) {
@@ -83,7 +86,44 @@ function createMemoryTray(memories) {
   return section;
 }
 
-export function renderScene(container, setting, state, gate, choices, onChoose) {
+function appendCorruptedNoteText(parent, text) {
+  const parts = text.split(/(█+)/g);
+  for (const part of parts) {
+    if (!part) continue;
+    if (part.startsWith("█")) {
+      const span = document.createElement("span");
+      span.className = "corrupted-block";
+      span.textContent = part;
+      parent.append(span);
+    } else {
+      parent.append(document.createTextNode(part));
+    }
+  }
+}
+
+function createLastNotePanel(noteText, headingText = "Last note") {
+  const panel = document.createElement("section");
+  panel.className = "rounded-lg border border-current/20 px-4 py-3 space-y-1";
+  panel.setAttribute("aria-label", headingText);
+
+  const heading = document.createElement("h2");
+  heading.className = "text-xs uppercase tracking-wider opacity-65";
+  heading.textContent = headingText;
+
+  const body = document.createElement("p");
+  body.className = "font-note text-2xl leading-snug break-words";
+  if (noteText) {
+    appendCorruptedNoteText(body, noteText);
+  } else {
+    body.classList.add("opacity-60", "italic");
+    body.textContent = "No note yet.";
+  }
+
+  panel.append(heading, body);
+  return panel;
+}
+
+export function renderScene(container, setting, state, gate, choices, onChoose, latestNote = "") {
   container.replaceChildren();
   const { main, card } = createLayout();
 
@@ -148,6 +188,7 @@ export function renderScene(container, setting, state, gate, choices, onChoose) 
   }
 
   card.append(choiceList);
+  card.append(createLastNotePanel(latestNote, "Last note"));
   card.append(createMemoryTray(state.memories));
   container.append(main);
 }
@@ -193,4 +234,33 @@ export function renderResult(container, setting, state, onContinue) {
   card.append(continueBtn);
 
   container.append(main);
+}
+
+export function renderNote(container, setting, state, previousNote, onSubmit) {
+  container.replaceChildren();
+  const { main, card } = createLayout();
+
+  const header = document.createElement("header");
+  header.className = "flex items-center justify-between text-sm uppercase tracking-wider opacity-75";
+
+  const title = document.createElement("span");
+  title.textContent = `${setting.door.icon} ${setting.title}`;
+
+  const loopLabel = document.createElement("span");
+  loopLabel.textContent = `Loop ${state.loop}`;
+
+  header.append(title, loopLabel);
+  card.append(header);
+
+  card.append(createLastNotePanel(previousNote, "Previous note"));
+
+  const editor = createNoteEditor({
+    maxChars: NOTE_MAX_CHARS,
+    onSubmit
+  });
+  card.append(editor.element);
+  card.append(createMemoryTray(state.memories));
+
+  container.append(main);
+  editor.textarea.focus();
 }

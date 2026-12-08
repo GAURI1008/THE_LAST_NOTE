@@ -6,9 +6,11 @@ import {
   getCurrentGate,
   getGateChoices,
   getState,
-  startNewGame
+  latestNoteCorrupted,
+  startNewGame,
+  submitNote
 } from "./engine.js";
-import { renderResult, renderScene } from "./ui.js";
+import { renderNote, renderResult, renderScene } from "./ui.js";
 
 const app = document.getElementById("app");
 
@@ -22,6 +24,11 @@ function handleContinue() {
   render();
 }
 
+function handleSealNote(text) {
+  submitNote(text);
+  render();
+}
+
 function render() {
   const state = getState();
   const setting = SETTINGS.find(item => item.id === state.currentSetting) ?? SETTINGS[0];
@@ -32,10 +39,15 @@ function render() {
     return;
   }
 
+  if (state.phase === "note") {
+    renderNote(app, setting, state, latestNoteCorrupted(), handleSealNote);
+    return;
+  }
+
   const gate = getCurrentGate();
   const choices = getGateChoices();
   if (gate) {
-    renderScene(app, setting, state, gate, choices, handleChoose);
+    renderScene(app, setting, state, gate, choices, handleChoose, latestNoteCorrupted());
   }
 }
 
