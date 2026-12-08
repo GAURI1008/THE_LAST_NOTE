@@ -1,23 +1,127 @@
-export function renderGatePreview(container, gate, onTry) {
-  container.replaceChildren();
+function appendClueHighlightedText(parent, text) {
+  const parts = text.split(/(\[\[.*?\]\])/g);
+  for (const part of parts) {
+    if (part.startsWith("[[") && part.endsWith("]]")) {
+      const span = document.createElement("span");
+      span.className = "clue-highlight";
+      span.textContent = part.slice(2, -2);
+      parent.append(span);
+    } else if (part) {
+      parent.append(document.createTextNode(part));
+    }
+  }
+}
 
+function createLayout() {
   const main = document.createElement("main");
   main.className = "min-h-screen flex items-center justify-center p-6";
 
   const card = document.createElement("section");
   card.className = "max-w-xl w-full space-y-6";
 
-  const text = document.createElement("p");
-  text.className = "font-story text-xl leading-relaxed";
-  text.textContent = gate.text;
-
-  const button = document.createElement("button");
-  button.type = "button";
-  button.className = "px-5 py-3 rounded-lg border border-current/30 hover:border-current/70 transition";
-  button.textContent = gate.tryLabel;
-  button.addEventListener("click", onTry);
-
-  card.append(text, button);
   main.append(card);
+  return { main, card };
+}
+
+export function renderScene(container, setting, state, gate, choices, onChoose) {
+  container.replaceChildren();
+  const { main, card } = createLayout();
+
+  const header = document.createElement("header");
+  header.className = "flex items-center justify-between text-sm uppercase tracking-wider opacity-75";
+
+  const title = document.createElement("span");
+  title.textContent = `${setting.door.icon} ${setting.title}`;
+
+  const progress = document.createElement("span");
+  progress.textContent = `Gate ${state.gateIndex + 1} / ${setting.gates.length}`;
+
+  header.append(title, progress);
+  card.append(header);
+
+  if (state.lastText) {
+    const passNote = document.createElement("p");
+    passNote.className = "font-story italic text-base opacity-85 border-l-2 pl-4";
+    passNote.style.borderColor = "var(--accent)";
+    passNote.textContent = state.lastText;
+    card.append(passNote);
+  }
+
+  const gateText = document.createElement("p");
+  gateText.className = "font-story text-xl leading-relaxed";
+  gateText.textContent = gate.text;
+  card.append(gateText);
+
+  const choiceList = document.createElement("div");
+  choiceList.className = "flex flex-col gap-3 pt-2";
+
+  for (const choice of choices) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "w-full text-left px-5 py-3.5 rounded-lg border border-current/30 hover:border-current/70 transition flex items-center justify-between gap-3";
+    button.dataset.choiceKind = choice.kind;
+
+    const label = document.createElement("span");
+    label.textContent = choice.label;
+    button.append(label);
+
+    if (choice.kind === "clue") {
+      const badge = document.createElement("span");
+      badge.className = "text-xs uppercase tracking-wider px-2 py-0.5 rounded";
+      badge.style.backgroundColor = "color-mix(in srgb, var(--accent) 20%, transparent)";
+      badge.style.color = "var(--accent)";
+      badge.textContent = "Clue";
+      button.append(badge);
+    } else if (choice.kind === "spend") {
+      const badge = document.createElement("span");
+      badge.className = "text-xs uppercase tracking-wider opacity-65";
+      badge.textContent = "Memory";
+      button.append(badge);
+    }
+
+    button.addEventListener("click", () => onChoose(choice.id));
+    choiceList.append(button);
+  }
+
+  card.append(choiceList);
+  container.append(main);
+}
+
+export function renderResult(container, setting, state, onContinue) {
+  container.replaceChildren();
+  const { main, card } = createLayout();
+
+  const header = document.createElement("header");
+  header.className = "text-sm uppercase tracking-wider opacity-75";
+  header.textContent = state.lastResult === "success"
+    ? `${setting.title} — Restored`
+    : `${setting.title} — Loop Failed`;
+  card.append(header);
+
+  const resultText = document.createElement("p");
+  resultText.className = "font-story text-xl leading-relaxed";
+
+  if (state.lastResult === "fail") {
+    appendClueHighlightedText(resultText, state.lastText);
+  } else {
+    resultText.textContent = state.lastText;
+  }
+  card.append(resultText);
+
+  if (state.lastResult === "success") {
+    const fragmentBox = document.createElement("p");
+    fragmentBox.className = "text-sm italic opacity-85 border-l-2 pl-4";
+    fragmentBox.style.borderColor = "var(--accent)";
+    fragmentBox.textContent = `Fragment earned: "${setting.success.fragment}"`;
+    card.append(fragmentBox);
+  }
+
+  const continueBtn = document.createElement("button");
+  continueBtn.type = "button";
+  continueBtn.className = "px-6 py-3 rounded-lg border border-current/40 hover:border-current/80 transition font-medium";
+  continueBtn.textContent = "Continue";
+  continueBtn.addEventListener("click", onContinue);
+  card.append(continueBtn);
+
   container.append(main);
 }

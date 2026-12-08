@@ -50,3 +50,12 @@ button:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 3px;
 }
+
+.clue-highlight {
+  background-color: color-mix(in srgb, var(--accent) 22%, transparent);
+  color: var(--accent);
+  padding: 0.08em 0.35em;
+  border-radius: 0.25rem;
+  box-shadow: 0 0 10px color-mix(in srgb, var(--accent) 35%, transparent);
+  font-weight: 600;
+}
