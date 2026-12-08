@@ -11,7 +11,7 @@ export default {
       tryLabel: "Hammer at the door",
       fail: { text: "You hammer until your hands bleed. The lock holds. On the brass plate you read: [[4-1-7]]. Then the sea closes over you." },
       clue: { pattern: "4-?1-?7", label: "Enter 4-1-7 on the lock" },
-      spend: { cards: ["devface", "rain"], lines: { devface: "Remember where Dev hid the key" } },
+      spend: { cards: ["devface", "rain"], lines: { devface: "Remember where {{devface:Dev|someone}} hid the key" } },
       pass: "The lock clicks. The door swings inward."
     },
     {

@@ -9,7 +9,7 @@ export const FINAL = {
 export const ENDINGS = {
   keep: {
     title: "Keep Yourself",
-    text: "The pain arrives all at once. Dev. The cold. The jacket. It hurts, and it is yours. You wake up with your hand in someone else's."
+    text: "The pain arrives all at once. {{devface:Dev|Someone}}. The cold. The jacket. It hurts, and it is yours. You wake up with your hand in someone else's."
   },
   letgo: {
     title: "Let Go",

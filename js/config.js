@@ -22,5 +22,6 @@ export const EFFECTS = {
   sealAnimation: true,
   polaroidCards: true,
   ashBurst: true,
-  holdToSpend: true
+  holdToSpend: true,
+  storyForgets: true
 };
