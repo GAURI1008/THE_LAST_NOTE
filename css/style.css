@@ -1,0 +1,52 @@
+:root,
+body[data-theme="hub"] {
+  --bg: #0b0b12;
+  --text: #e8e6f0;
+  --accent: #8b7cf6;
+  --sat: 1;
+}
+
+body[data-theme="ship"] {
+  --bg: #0a2540;
+  --text: #dbeafe;
+  --accent: #38bdf8;
+}
+
+body[data-theme="hospital"] {
+  --bg: #0f2a26;
+  --text: #d9f2ea;
+  --accent: #6ee7b7;
+}
+
+body[data-theme="library"] {
+  --bg: #2a1a08;
+  --text: #fdf0d5;
+  --accent: #f5b942;
+}
+
+body[data-theme="train"] {
+  --bg: #1d1233;
+  --text: #eadcff;
+  --accent: #c084fc;
+}
+
+body {
+  background-color: var(--bg);
+  color: var(--text);
+  font-family: "Inter", system-ui, sans-serif;
+  min-height: 100vh;
+  margin: 0;
+}
+
+.font-story {
+  font-family: "Lora", Georgia, serif;
+}
+
+.font-note {
+  font-family: "Caveat", cursive;
+}
+
+button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
