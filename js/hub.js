@@ -1,3 +1,5 @@
+const SVG_NS = "http://www.w3.org/2000/svg";
+
 const THEME_ACCENTS = {
   ship: "#38bdf8",
   hospital: "#6ee7b7",
@@ -48,10 +50,56 @@ function createCaveMotes() {
   return container;
 }
 
+function createForegroundParallaxLayer() {
+  const svg = document.createElementNS(SVG_NS, "svg");
+  svg.setAttribute("class", "cave-world-fore");
+  svg.setAttribute("viewBox", "0 0 1600 900");
+  svg.setAttribute("preserveAspectRatio", "none");
+
+  const defs = document.createElementNS(SVG_NS, "defs");
+  const grad = document.createElementNS(SVG_NS, "linearGradient");
+  grad.setAttribute("id", "cave-fore-rock");
+  grad.setAttribute("x1", "0%");
+  grad.setAttribute("y1", "0%");
+  grad.setAttribute("x2", "0%");
+  grad.setAttribute("y2", "100%");
+
+  const stop1 = document.createElementNS(SVG_NS, "stop");
+  stop1.setAttribute("offset", "0%");
+  stop1.setAttribute("stop-color", "#030307");
+  stop1.setAttribute("stop-opacity", "0.94");
+
+  const stop2 = document.createElementNS(SVG_NS, "stop");
+  stop2.setAttribute("offset", "100%");
+  stop2.setAttribute("stop-color", "#05060c");
+  stop2.setAttribute("stop-opacity", "0.78");
+
+  grad.append(stop1, stop2);
+  defs.append(grad);
+
+  const upperLeftRock = document.createElementNS(SVG_NS, "path");
+  upperLeftRock.setAttribute(
+    "d",
+    "M0,0 L460,0 Q340,28 245,62 Q170,90 120,168 Q75,245 62,380 Q44,540 78,720 L110,900 L0,900 Z"
+  );
+  upperLeftRock.setAttribute("fill", "url(#cave-fore-rock)");
+
+  const upperRightRock = document.createElementNS(SVG_NS, "path");
+  upperRightRock.setAttribute(
+    "d",
+    "M1600,0 L1140,0 Q1260,28 1355,62 Q1430,90 1480,168 Q1525,245 1538,380 Q1556,540 1522,720 L1490,900 L1600,900 Z"
+  );
+  upperRightRock.setAttribute("fill", "url(#cave-fore-rock)");
+
+  svg.append(defs, upperLeftRock, upperRightRock);
+  return svg;
+}
+
 /**
  * Builds the full-screen first-person cave backdrop layers:
  * high-resolution textured cavern artwork, reactive atmospheric lighting,
- * dual volumetric ground-fog layers, and floating dust/spore particles.
+ * dual volumetric ground-fog layers, foreground rock parallax framing,
+ * and floating dust/spore particles.
  */
 export function createCaveWorld() {
   const world = document.createElement("div");
@@ -70,7 +118,7 @@ export function createCaveWorld() {
   const fogFront = document.createElement("div");
   fogFront.className = "cave-world-fog cave-world-fog--front";
 
-  world.append(bg, glow, fogBack, fogFront, createCaveMotes());
+  world.append(bg, glow, fogBack, createForegroundParallaxLayer(), fogFront, createCaveMotes());
   return world;
 }
 
