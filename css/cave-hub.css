@@ -1,100 +1,289 @@
 /* ==========================================================================
-   Last Note — Interactive Cave Hub
-   Layered subterranean sanctuary with carved-stone memory archways,
-   reactive cavern lighting, fragment rune sockets, and reduced-motion support.
+   Last Note — The Forgotten Cave (Full-Screen First-Person Hub)
+   The cave itself is the interface: full-bleed cavern artwork, wet floor
+   reflections, volumetric ground fog, floating spores, 3D-angled ancient
+   stone doorways, and scroll-free desktop composition.
    ========================================================================== */
 
 main.hub-screen {
+  --cave-glow: #8b7cf6;
+  --cave-glow-strength: 0.16;
+  --px: 0px;
+  --py: 0px;
+
   position: relative;
-  min-height: 100vh;
+  width: 100%;
+  min-height: 100dvh;
   display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 1.5rem 1.25rem 3rem;
+  flex-direction: column;
+  justify-content: space-between;
   overflow-x: hidden;
-  background:
-    radial-gradient(ellipse 85% 55% at 50% 18%, rgba(44, 38, 72, 0.34), transparent 72%),
-    radial-gradient(ellipse 70% 50% at 50% 88%, rgba(16, 18, 30, 0.85), transparent 75%),
-    linear-gradient(180deg, #06060b 0%, #0b0b13 48%, #07070c 100%);
+  isolation: isolate;
+  background-color: #050509;
 }
 
-body.has-candle-bar main.hub-screen {
-  padding-top: 5.5rem;
-}
-
-@media (min-width: 640px) {
-  body.has-candle-bar main.hub-screen {
-    padding-top: 4.75rem;
+/* Desktop: lock to full viewport with zero unwanted scrolling (unless debug panel is active) */
+@media (min-width: 900px) and (min-height: 680px) {
+  main.hub-screen:not(.has-debug) {
+    height: 100dvh;
+    overflow: hidden;
   }
 }
+
+/* Dynamic cavern lighting driven by hovered/focused doorway */
+main.hub-screen[data-active-theme="ship"] {
+  --cave-glow: #38bdf8;
+  --cave-glow-strength: 0.3;
+}
+
+main.hub-screen[data-active-theme="hospital"] {
+  --cave-glow: #6ee7b7;
+  --cave-glow-strength: 0.28;
+}
+
+main.hub-screen[data-active-theme="library"] {
+  --cave-glow: #f5b942;
+  --cave-glow-strength: 0.3;
+}
+
+main.hub-screen[data-active-theme="train"] {
+  --cave-glow: #c084fc;
+  --cave-glow-strength: 0.3;
+}
+
+main.hub-screen[data-active-theme="final"],
+main.hub-screen.is-final-unlocked {
+  --cave-glow: #a78bfa;
+  --cave-glow-strength: 0.34;
+}
+
+/* Override default candle bar top padding so the cave image bleeds edge-to-edge */
+body.has-candle-bar main.hub-screen {
+  padding-top: 0;
+}
+
+/* ==========================================================================
+   Full-Bleed First-Person Cave Environment Layers
+   ========================================================================== */
+
+.cave-world {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  overflow: hidden;
+}
+
+.cave-world-bg {
+  position: absolute;
+  inset: -4%;
+  width: 108%;
+  height: 108%;
+  background-image: url("../assets/images/forgotten-cave-bg.jpg");
+  background-size: cover;
+  background-position: center 54%;
+  background-repeat: no-repeat;
+  transform: translate3d(var(--px), var(--py), 0) scale(1.02);
+  transition: transform 0.28s ease-out;
+  will-change: transform;
+}
+
+/* Ambient lighting reacting to the active doorway */
+.cave-world-glow {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(
+      ellipse 54% 44% at 50% 48%,
+      color-mix(in srgb, var(--cave-glow) calc(var(--cave-glow-strength) * 100%), transparent),
+      transparent 72%
+    ),
+    radial-gradient(
+      ellipse 72% 28% at 50% 76%,
+      color-mix(in srgb, var(--cave-glow) calc(var(--cave-glow-strength) * 65%), transparent),
+      transparent 70%
+    ),
+    radial-gradient(ellipse 95% 90% at 50% 46%, transparent 52%, rgba(2, 2, 6, 0.72) 100%);
+  transition: background 0.55s ease;
+}
+
+/* Two slow-drifting volumetric fog layers hugging the wet cave floor */
+.cave-world-fog {
+  position: absolute;
+  left: -18%;
+  right: -18%;
+  bottom: 0;
+  height: 44%;
+  pointer-events: none;
+}
+
+.cave-world-fog--back {
+  background:
+    radial-gradient(ellipse 38% 58% at 20% 72%, rgba(175, 188, 220, 0.08), transparent 72%),
+    radial-gradient(ellipse 46% 62% at 54% 76%, color-mix(in srgb, var(--cave-glow) 13%, rgba(160, 175, 210, 0.06)), transparent 74%),
+    radial-gradient(ellipse 40% 56% at 84% 72%, rgba(175, 188, 220, 0.07), transparent 72%);
+  filter: blur(22px);
+  animation: cave-fog-drift-a 22s ease-in-out infinite alternate;
+}
+
+.cave-world-fog--front {
+  height: 30%;
+  background:
+    radial-gradient(ellipse 42% 65% at 30% 88%, color-mix(in srgb, var(--cave-glow) 9%, rgba(190, 200, 225, 0.05)), transparent 70%),
+    radial-gradient(ellipse 44% 68% at 72% 85%, rgba(170, 185, 215, 0.06), transparent 72%);
+  filter: blur(18px);
+  animation: cave-fog-drift-b 16s ease-in-out infinite alternate;
+}
+
+@keyframes cave-fog-drift-a {
+  0% {
+    transform: translate3d(-3%, 0, 0) scaleY(1);
+    opacity: 0.72;
+  }
+  100% {
+    transform: translate3d(3.5%, -6px, 0) scaleY(1.08);
+    opacity: 0.96;
+  }
+}
+
+@keyframes cave-fog-drift-b {
+  0% {
+    transform: translate3d(3%, 4px, 0) scaleY(1.04);
+    opacity: 0.65;
+  }
+  100% {
+    transform: translate3d(-3.5%, -4px, 0) scaleY(0.96);
+    opacity: 0.9;
+  }
+}
+
+/* Floating cavern dust and faint glowing spores */
+.cave-motes {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.cave-mote {
+  position: absolute;
+  left: var(--mote-x, 50%);
+  top: var(--mote-y, 50%);
+  width: var(--mote-size, 2.5px);
+  height: var(--mote-size, 2.5px);
+  border-radius: 9999px;
+  background: color-mix(in srgb, var(--cave-glow) 48%, #fff6e5);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--cave-glow) 65%, transparent);
+  opacity: 0;
+  animation: cave-mote-float var(--mote-dur, 11s) ease-in-out var(--mote-delay, 0s) infinite;
+}
+
+@keyframes cave-mote-float {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0) scale(0.7);
+  }
+  28% {
+    opacity: 0.55;
+  }
+  72% {
+    opacity: 0.3;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(var(--mote-dx, 14px), -44px, 0) scale(1.1);
+  }
+}
+
+/* ==========================================================================
+   Foreground Shell (Minimal HUD + Doors + Compact Stone Dock)
+   ========================================================================== */
 
 .cave-hub-shell {
   position: relative;
   z-index: 2;
   width: 100%;
-  max-width: 64rem;
+  max-width: 78rem;
+  margin: 0 auto;
+  flex: 1 1 auto;
   display: flex;
   flex-direction: column;
-  gap: 1.5rem;
+  justify-content: space-between;
+  padding: 6.25rem 1.25rem 1.25rem;
+  gap: 0.85rem;
 }
 
-/* Top cavern header */
+@media (min-width: 640px) {
+  .cave-hub-shell {
+    padding-top: 4.75rem;
+  }
+}
+
+@media (min-width: 900px) {
+  .cave-hub-shell {
+    padding: 4.25rem 2.25rem 0.9rem;
+    gap: 0.5rem;
+  }
+}
+
+/* Quiet floating header tucked under the loop candles */
 .cave-hub-header {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
-  gap: 0.75rem 1.25rem;
-  padding: 0 0.25rem;
+  gap: 0.5rem 1rem;
 }
 
 .cave-hub-title-group {
   display: flex;
   flex-direction: column;
-  gap: 0.25rem;
+  gap: 0.15rem;
 }
 
 .cave-hub-kicker {
-  font-size: 0.7rem;
-  letter-spacing: 0.26em;
+  font-size: 0.66rem;
+  letter-spacing: 0.28em;
   text-transform: uppercase;
-  color: color-mix(in srgb, var(--text) 58%, transparent);
+  color: rgba(232, 230, 240, 0.52);
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.9);
 }
 
 .cave-hub-intro {
   font-family: "Lora", Georgia, serif;
-  font-size: clamp(1.05rem, 1.8vw, 1.28rem);
-  line-height: 1.5;
-  color: color-mix(in srgb, var(--text) 92%, transparent);
+  font-size: clamp(0.98rem, 1.45vw, 1.16rem);
+  line-height: 1.35;
+  color: rgba(238, 236, 246, 0.88);
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.95);
   margin: 0;
 }
 
 .cave-hub-progress-pill {
   display: inline-flex;
   align-items: center;
-  gap: 0.55rem;
-  padding: 0.4rem 0.85rem;
+  gap: 0.5rem;
+  padding: 0.3rem 0.75rem;
   border-radius: 9999px;
-  border: 1px solid color-mix(in srgb, var(--text) 16%, transparent);
-  background: rgba(10, 10, 18, 0.65);
-  font-size: 0.72rem;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: color-mix(in srgb, var(--text) 78%, transparent);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(6, 6, 12, 0.45);
   backdrop-filter: blur(6px);
+  font-size: 0.68rem;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  color: rgba(232, 230, 240, 0.72);
 }
 
 .cave-hub-progress-dots {
   display: inline-flex;
   align-items: center;
-  gap: 0.3rem;
+  gap: 0.28rem;
 }
 
 .cave-hub-progress-dot {
-  width: 7px;
-  height: 7px;
+  width: 6px;
+  height: 6px;
   border-radius: 9999px;
-  border: 1px solid color-mix(in srgb, var(--text) 35%, transparent);
+  border: 1px solid rgba(255, 255, 255, 0.3);
   background: transparent;
   transition: background-color 0.4s ease, box-shadow 0.4s ease, border-color 0.4s ease;
 }
@@ -106,187 +295,26 @@ body.has-candle-bar main.hub-screen {
 }
 
 /* ==========================================================================
-   Main Interactive Cave Stage
+   Ancient Stone Doorways Standing Directly Inside the Cavern
    ========================================================================== */
 
 .cave-stage {
-  --cave-glow: #8b7cf6;
-  --cave-glow-strength: 0.18;
-  --px: 0px;
-  --py: 0px;
-
   position: relative;
-  border-radius: 1.25rem;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  background:
-    radial-gradient(ellipse 75% 58% at 50% 42%, color-mix(in srgb, var(--cave-glow) 18%, transparent), transparent 72%),
-    radial-gradient(ellipse 90% 42% at 50% 100%, rgba(4, 4, 9, 0.94), transparent 70%),
-    linear-gradient(180deg, #090910 0%, #10101b 52%, #090911 100%);
-  box-shadow:
-    0 24px 60px rgba(0, 0, 0, 0.72),
-    inset 0 1px 0 rgba(255, 255, 255, 0.06),
-    inset 0 -30px 60px rgba(0, 0, 0, 0.65);
-  overflow: hidden;
-  padding: 2.25rem 1.25rem 1.35rem;
-  isolation: isolate;
-  transition: border-color 0.45s ease;
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  padding: 0.5rem 0 0.25rem;
 }
-
-@media (min-width: 768px) {
-  .cave-stage {
-    padding: 3.15rem 2rem 1.65rem;
-  }
-}
-
-/* Dynamic theme illumination when hovering/focusing a doorway */
-.cave-stage[data-active-theme="ship"] {
-  --cave-glow: #38bdf8;
-  --cave-glow-strength: 0.3;
-}
-
-.cave-stage[data-active-theme="hospital"] {
-  --cave-glow: #6ee7b7;
-  --cave-glow-strength: 0.28;
-}
-
-.cave-stage[data-active-theme="library"] {
-  --cave-glow: #f5b942;
-  --cave-glow-strength: 0.3;
-}
-
-.cave-stage[data-active-theme="train"] {
-  --cave-glow: #c084fc;
-  --cave-glow-strength: 0.3;
-}
-
-.cave-stage[data-active-theme="final"],
-.cave-stage.is-final-unlocked {
-  --cave-glow: #a78bfa;
-  --cave-glow-strength: 0.34;
-}
-
-/* SVG Cavern Scenery Layers */
-.cave-backdrop {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  z-index: 0;
-  overflow: hidden;
-}
-
-.cave-svg-layer {
-  position: absolute;
-  inset: -4% -3%;
-  width: 106%;
-  height: 108%;
-  object-fit: cover;
-  transition: transform 0.22s ease-out;
-}
-
-.cave-svg-far {
-  opacity: 0.85;
-  transform: translate3d(calc(var(--px) * 0.45), calc(var(--py) * 0.35), 0);
-}
-
-.cave-svg-mid {
-  opacity: 0.92;
-  transform: translate3d(calc(var(--px) * 0.9), calc(var(--py) * 0.65), 0);
-}
-
-.cave-svg-fore {
-  opacity: 0.96;
-  transform: translate3d(calc(var(--px) * -0.55), calc(var(--py) * -0.35), 0);
-}
-
-/* Ambient cavern light shafts & floor mist */
-.cave-atmosphere-glow {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  z-index: 1;
-  background:
-    radial-gradient(ellipse 56% 45% at 50% 40%, color-mix(in srgb, var(--cave-glow) calc(var(--cave-glow-strength) * 100%), transparent), transparent 72%),
-    radial-gradient(ellipse 80% 24% at 50% 94%, color-mix(in srgb, var(--cave-glow) 14%, transparent), transparent 72%);
-  transition: background 0.55s ease, opacity 0.55s ease;
-}
-
-.cave-mist {
-  position: absolute;
-  left: -15%;
-  right: -15%;
-  bottom: -10px;
-  height: 110px;
-  pointer-events: none;
-  z-index: 1;
-  background:
-    radial-gradient(ellipse 40% 60% at 22% 85%, rgba(210, 214, 240, 0.06), transparent 70%),
-    radial-gradient(ellipse 48% 65% at 55% 90%, color-mix(in srgb, var(--cave-glow) 11%, transparent), transparent 72%),
-    radial-gradient(ellipse 38% 58% at 82% 85%, rgba(210, 214, 240, 0.05), transparent 70%);
-  filter: blur(12px);
-  animation: cave-mist-drift 16s ease-in-out infinite alternate;
-}
-
-@keyframes cave-mist-drift {
-  0% {
-    transform: translateX(-2.5%) scaleY(1);
-    opacity: 0.72;
-  }
-  100% {
-    transform: translateX(2.5%) scaleY(1.08);
-    opacity: 0.95;
-  }
-}
-
-/* Floating subterranean dust motes */
-.cave-motes {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  z-index: 2;
-  overflow: hidden;
-}
-
-.cave-mote {
-  position: absolute;
-  left: var(--mote-x, 50%);
-  top: var(--mote-y, 50%);
-  width: var(--mote-size, 3px);
-  height: var(--mote-size, 3px);
-  border-radius: 9999px;
-  background: color-mix(in srgb, var(--cave-glow) 55%, #fff7e6);
-  box-shadow: 0 0 8px color-mix(in srgb, var(--cave-glow) 70%, transparent);
-  opacity: 0;
-  animation: cave-mote-float var(--mote-dur, 9s) ease-in-out var(--mote-delay, 0s) infinite;
-}
-
-@keyframes cave-mote-float {
-  0% {
-    opacity: 0;
-    transform: translate3d(0, 10px, 0) scale(0.7);
-  }
-  25% {
-    opacity: 0.55;
-  }
-  70% {
-    opacity: 0.35;
-  }
-  100% {
-    opacity: 0;
-    transform: translate3d(var(--mote-dx, 12px), -34px, 0) scale(1.1);
-  }
-}
-
-/* ==========================================================================
-   Carved Stone Archway Gallery
-   ========================================================================== */
 
 .cave-arch-gallery {
-  position: relative;
-  z-index: 3;
+  width: 100%;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 1rem;
   align-items: end;
+  perspective: 1200px;
 }
 
 @media (max-width: 440px) {
@@ -295,104 +323,153 @@ body.has-candle-bar main.hub-screen {
   }
 }
 
-@media (min-width: 820px) {
+@media (min-width: 900px) {
   .cave-arch-gallery {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.24fr) minmax(0, 1fr) minmax(0, 1fr);
-    gap: 1.05rem;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.04fr) minmax(0, 1.24fr) minmax(0, 1.04fr) minmax(0, 1fr);
+    gap: clamp(0.85rem, 1.8vw, 1.6rem);
     align-items: end;
-    padding-top: 0.5rem;
+    transform: translate3d(calc(var(--px) * -0.35), calc(var(--py) * -0.25), 0);
+    transition: transform 0.28s ease-out;
   }
 }
 
-/* Base Carved Stone Archway Button */
+/* Ancient Carved-Stone Archway */
 .cave-door.hub-door {
+  --door-tilt: 0deg;
+  --door-scale: 1;
+
   position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: flex-end;
-  min-height: 215px;
-  padding: 0.75rem 0.7rem 0.95rem;
-  border-radius: 999px 999px 14px 14px;
-  border: 1.5px solid color-mix(in srgb, var(--door-accent, var(--accent)) 30%, rgba(255, 255, 255, 0.14));
+  min-height: 205px;
+  padding: 0.85rem 0.65rem 1.05rem;
+  border-radius: 999px 999px 10px 10px;
+  /* Heavy dark carved stone lintel & jambs blending into the cave wall */
+  border: 2px solid color-mix(in srgb, var(--door-accent, var(--accent)) 22%, rgba(92, 96, 118, 0.34));
+  border-bottom-color: rgba(15, 16, 24, 0.9);
   background:
-    linear-gradient(180deg, rgba(24, 24, 38, 0.9) 0%, rgba(12, 12, 20, 0.96) 100%);
+    radial-gradient(ellipse 90% 80% at 50% 25%, rgba(30, 32, 44, 0.55), rgba(6, 7, 11, 0.92) 78%),
+    linear-gradient(180deg, rgba(22, 23, 32, 0.86) 0%, rgba(7, 8, 13, 0.95) 100%);
   box-shadow:
-    0 14px 28px rgba(0, 0, 0, 0.58),
-    inset 0 2px 0 rgba(255, 255, 255, 0.08),
-    inset 0 -18px 28px rgba(0, 0, 0, 0.65);
+    0 20px 38px rgba(0, 0, 0, 0.8),
+    0 0 0 4px rgba(8, 9, 14, 0.72),
+    inset 0 3px 10px rgba(255, 255, 255, 0.06),
+    inset 0 -22px 32px rgba(0, 0, 0, 0.85);
   color: var(--text);
   text-align: center;
   cursor: pointer;
-  overflow: hidden;
+  overflow: visible;
+  transform: rotateY(var(--door-tilt)) scale(var(--door-scale));
+  transform-style: preserve-3d;
   transition:
-    transform 0.32s cubic-bezier(0.22, 1, 0.36, 1),
-    border-color 0.32s ease,
-    box-shadow 0.35s ease,
-    filter 0.32s ease;
+    transform 0.38s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.35s ease,
+    box-shadow 0.4s ease,
+    filter 0.35s ease;
 }
 
-@media (min-width: 820px) {
+@media (min-width: 900px) {
   .cave-door.hub-door {
-    min-height: 238px;
+    min-height: clamp(235px, 35vh, 330px);
   }
 
-  /* Subtle perspective curve: outer doors slightly recessed, inner doors closer */
-  .cave-door[data-door-slot="0"],
+  /* Perspective amphitheater curve: outer doors angled inward into the cavern */
+  .cave-door[data-door-slot="0"] {
+    --door-tilt: 11deg;
+    --door-scale: 0.95;
+  }
+  .cave-door[data-door-slot="1"] {
+    --door-tilt: 5deg;
+    --door-scale: 0.99;
+  }
+  .cave-door[data-door-slot="2"] {
+    --door-tilt: -5deg;
+    --door-scale: 0.99;
+  }
   .cave-door[data-door-slot="3"] {
-    min-height: 222px;
+    --door-tilt: -11deg;
+    --door-scale: 0.95;
   }
 }
 
-/* Stone bevel inner frame */
+/* Carved stone keystone accent at the top of each arch */
+.cave-door::before {
+  content: "";
+  position: absolute;
+  top: -5px;
+  left: 50%;
+  width: 24px;
+  height: 11px;
+  transform: translateX(-50%);
+  clip-path: polygon(12% 0, 88% 0, 100% 100%, 0 100%);
+  background: linear-gradient(180deg, rgba(64, 68, 86, 0.65), rgba(14, 15, 22, 0.95));
+  border-top: 1px solid rgba(255, 255, 255, 0.14);
+  pointer-events: none;
+  z-index: 4;
+}
+
+/* Wet reflective cave floor light pool cast directly below each doorway */
+.cave-door::after {
+  content: "";
+  position: absolute;
+  left: 6%;
+  right: 6%;
+  bottom: -44px;
+  height: 46px;
+  border-radius: 50%;
+  background: radial-gradient(
+    ellipse 62% 72% at 50% 14%,
+    color-mix(in srgb, var(--door-accent, var(--accent)) 46%, transparent) 0%,
+    color-mix(in srgb, var(--door-accent, var(--accent)) 16%, transparent) 48%,
+    transparent 82%
+  );
+  filter: blur(10px);
+  opacity: 0.62;
+  pointer-events: none;
+  transition: opacity 0.35s ease, transform 0.38s ease;
+}
+
+/* Inner recessed stone portal opening */
 .cave-door-frame {
   position: absolute;
-  inset: 7px 7px 10px;
-  border-radius: 999px 999px 10px 10px;
-  border: 1px solid rgba(255, 255, 255, 0.07);
+  inset: 9px 9px 10px;
+  border-radius: 999px 999px 6px 6px;
+  border: 1px solid rgba(255, 255, 255, 0.06);
   background:
-    radial-gradient(ellipse 85% 65% at 50% 42%, color-mix(in srgb, var(--door-accent, var(--accent)) 26%, transparent), rgba(6, 7, 13, 0.92) 76%);
+    radial-gradient(
+      ellipse 80% 68% at 50% 42%,
+      color-mix(in srgb, var(--door-accent, var(--accent)) 28%, rgba(10, 12, 20, 0.4)),
+      rgba(4, 5, 9, 0.95) 78%
+    );
+  box-shadow: inset 0 10px 24px rgba(0, 0, 0, 0.9);
   pointer-events: none;
   overflow: hidden;
-  transition: background 0.35s ease, border-color 0.35s ease;
+  transition: background 0.38s ease, border-color 0.35s ease;
 }
 
-/* Swirling luminous portal mist inside active doors */
+/* Ethereal breathing mist/light inside uncompleted memory portals */
 .cave-door-portal {
   position: absolute;
   inset: 0;
   background:
-    radial-gradient(circle at 50% 40%, color-mix(in srgb, var(--door-accent, var(--accent)) 42%, transparent) 0%, transparent 62%),
-    linear-gradient(180deg, transparent 20%, color-mix(in srgb, var(--door-accent, var(--accent)) 18%, transparent) 100%);
+    radial-gradient(circle at 50% 40%, color-mix(in srgb, var(--door-accent, var(--accent)) 44%, transparent) 0%, transparent 60%),
+    linear-gradient(180deg, transparent 22%, color-mix(in srgb, var(--door-accent, var(--accent)) 24%, transparent) 100%);
   opacity: 0.72;
-  transition: opacity 0.35s ease, transform 0.5s ease;
-  animation: cave-portal-breathe 4.6s ease-in-out infinite;
+  transition: opacity 0.35s ease, transform 0.55s ease;
+  animation: cave-portal-breathe 5s ease-in-out infinite;
 }
 
 @keyframes cave-portal-breathe {
   0%, 100% {
-    opacity: 0.62;
+    opacity: 0.58;
     transform: scale(1);
   }
   50% {
     opacity: 0.92;
-    transform: scale(1.04);
+    transform: scale(1.05);
   }
-}
-
-/* Light spilling onto the cavern floor in front of each active door */
-.cave-door::after {
-  content: "";
-  position: absolute;
-  left: 14%;
-  right: 14%;
-  bottom: -2px;
-  height: 16px;
-  border-radius: 50%;
-  background: radial-gradient(ellipse at center, color-mix(in srgb, var(--door-accent, var(--accent)) 55%, transparent), transparent 75%);
-  opacity: 0.55;
-  pointer-events: none;
-  transition: opacity 0.32s ease, transform 0.32s ease;
 }
 
 .cave-door-content {
@@ -403,63 +480,67 @@ body.has-candle-bar main.hub-screen {
   align-items: center;
   gap: 0.45rem;
   width: 100%;
-  padding-top: 1.5rem;
+  padding-top: 1.25rem;
 }
 
 .cave-door-emblem {
   display: grid;
   place-items: center;
-  width: 3.15rem;
-  height: 3.15rem;
+  width: 3rem;
+  height: 3rem;
   border-radius: 9999px;
-  border: 1px solid color-mix(in srgb, var(--door-accent, var(--accent)) 45%, rgba(255, 255, 255, 0.16));
-  background: radial-gradient(circle at 38% 32%, color-mix(in srgb, var(--door-accent, var(--accent)) 28%, rgba(18, 18, 28, 0.9)), rgba(8, 8, 14, 0.92));
+  border: 1px solid color-mix(in srgb, var(--door-accent, var(--accent)) 45%, rgba(255, 255, 255, 0.14));
+  background: radial-gradient(
+    circle at 38% 30%,
+    color-mix(in srgb, var(--door-accent, var(--accent)) 26%, rgba(16, 17, 26, 0.85)),
+    rgba(6, 7, 12, 0.92)
+  );
   box-shadow:
-    0 0 18px color-mix(in srgb, var(--door-accent, var(--accent)) 35%, transparent),
+    0 0 22px color-mix(in srgb, var(--door-accent, var(--accent)) 38%, transparent),
     inset 0 1px 0 rgba(255, 255, 255, 0.16);
-  font-size: 1.5rem;
+  font-size: 1.45rem;
   line-height: 1;
-  transition: transform 0.32s ease, box-shadow 0.32s ease;
+  transition: transform 0.35s ease, box-shadow 0.35s ease;
 }
 
 .cave-door-label {
   font-family: "Lora", Georgia, serif;
-  font-size: 1.02rem;
+  font-size: 1rem;
   font-weight: 600;
-  letter-spacing: 0.01em;
-  color: var(--text);
-  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.85);
+  letter-spacing: 0.02em;
+  color: rgba(244, 242, 250, 0.95);
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.95);
 }
 
 .cave-door-status {
-  font-size: 0.66rem;
-  letter-spacing: 0.16em;
+  font-size: 0.63rem;
+  letter-spacing: 0.18em;
   text-transform: uppercase;
-  padding: 0.2rem 0.55rem;
+  padding: 0.18rem 0.55rem;
   border-radius: 9999px;
-  border: 1px solid color-mix(in srgb, var(--door-accent, var(--accent)) 35%, transparent);
-  background: rgba(8, 8, 15, 0.72);
-  color: color-mix(in srgb, var(--door-accent, var(--accent)) 75%, var(--text));
+  border: 1px solid color-mix(in srgb, var(--door-accent, var(--accent)) 32%, transparent);
+  background: rgba(5, 6, 11, 0.72);
+  color: color-mix(in srgb, var(--door-accent, var(--accent)) 78%, var(--text));
   transition: background-color 0.25s ease, color 0.25s ease, border-color 0.25s ease;
 }
 
-/* Interactive hover / focus for active doors */
+/* Interactive hover / focus */
 .cave-door.hub-door:not(:disabled):hover,
 .cave-door.hub-door:not(:disabled):focus-visible {
-  transform: translateY(-6px);
+  transform: rotateY(calc(var(--door-tilt) * 0.45)) translateY(-7px) scale(calc(var(--door-scale) * 1.03));
   border-color: var(--door-accent, var(--accent));
   box-shadow:
-    0 18px 34px rgba(0, 0, 0, 0.7),
-    0 0 26px color-mix(in srgb, var(--door-accent, var(--accent)) 45%, transparent),
-    inset 0 0 20px color-mix(in srgb, var(--door-accent, var(--accent)) 22%, transparent);
+    0 24px 44px rgba(0, 0, 0, 0.88),
+    0 0 30px color-mix(in srgb, var(--door-accent, var(--accent)) 45%, transparent),
+    inset 0 0 24px color-mix(in srgb, var(--door-accent, var(--accent)) 22%, transparent);
 }
 
 .cave-door.hub-door:not(:disabled):hover .cave-door-emblem,
 .cave-door.hub-door:not(:disabled):focus-visible .cave-door-emblem {
-  transform: scale(1.08);
+  transform: scale(1.1);
   box-shadow:
-    0 0 26px color-mix(in srgb, var(--door-accent, var(--accent)) 65%, transparent),
-    inset 0 1px 0 rgba(255, 255, 255, 0.25);
+    0 0 28px color-mix(in srgb, var(--door-accent, var(--accent)) 70%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.28);
 }
 
 .cave-door.hub-door:not(:disabled):hover .cave-door-portal,
@@ -469,89 +550,85 @@ body.has-candle-bar main.hub-screen {
 
 .cave-door.hub-door:not(:disabled):hover::after,
 .cave-door.hub-door:not(:disabled):focus-visible::after {
-  opacity: 0.95;
-  transform: scaleX(1.18);
+  opacity: 1;
+  transform: scale(1.18, 1.15);
 }
 
-/* Restored (completed) memory archway */
+/* Restored (completed) ancient doorway */
 .cave-door.hub-door.is-completed {
   cursor: not-allowed;
-  border-color: rgba(255, 255, 255, 0.09);
-  background: linear-gradient(180deg, rgba(16, 16, 24, 0.88) 0%, rgba(10, 10, 16, 0.94) 100%);
-  opacity: 0.62;
-  filter: saturate(0.45);
+  border-color: rgba(255, 255, 255, 0.08);
+  opacity: 0.56;
+  filter: saturate(0.35);
 }
 
 .cave-door.hub-door.is-completed .cave-door-frame {
-  background: radial-gradient(ellipse 80% 60% at 50% 45%, rgba(255, 255, 255, 0.04), rgba(6, 6, 10, 0.94) 76%);
+  background: radial-gradient(ellipse 75% 60% at 50% 45%, rgba(255, 255, 255, 0.03), rgba(4, 4, 8, 0.96) 76%);
 }
 
 .cave-door.hub-door.is-completed .cave-door-portal {
   animation: none;
-  opacity: 0.14;
+  opacity: 0.12;
 }
 
 .cave-door.hub-door.is-completed::after {
-  opacity: 0.12;
+  opacity: 0.1;
 }
 
 .cave-door.hub-door.is-completed .cave-door-emblem {
   box-shadow: none;
-  border-color: rgba(255, 255, 255, 0.12);
-  filter: grayscale(0.6);
+  border-color: rgba(255, 255, 255, 0.1);
+  filter: grayscale(0.75);
 }
 
 .cave-door.hub-door.is-completed .cave-door-status {
-  border-color: rgba(255, 255, 255, 0.14);
-  color: color-mix(in srgb, var(--text) 65%, transparent);
+  border-color: rgba(255, 255, 255, 0.12);
+  color: rgba(232, 230, 240, 0.58);
 }
 
 /* ==========================================================================
-   Monumental Centre / Final Sanctum Door
+   Monumental Central Sealed / Unlocked Final Sanctum Door
    ========================================================================== */
 
 .cave-final-door.hub-final-door {
   grid-column: 1 / -1;
   order: 10;
-  min-height: 230px;
-  border-radius: 999px 999px 16px 16px;
-  padding: 0.9rem 0.9rem 1.05rem;
+  min-height: 225px;
+  border-radius: 999px 999px 12px 12px;
+  padding: 1rem 0.85rem 1.15rem;
 }
 
-@media (min-width: 820px) {
+@media (min-width: 900px) {
   .cave-final-door.hub-final-door {
     grid-column: auto;
     order: 0;
-    min-height: 282px;
+    min-height: clamp(285px, 43vh, 395px);
   }
 }
 
 .cave-final-door.is-sealed {
   cursor: not-allowed;
-  border-color: rgba(255, 255, 255, 0.14);
-  background:
-    radial-gradient(circle at 50% 34%, rgba(55, 50, 78, 0.22), transparent 65%),
-    linear-gradient(180deg, rgba(22, 21, 32, 0.94) 0%, rgba(10, 10, 16, 0.98) 100%);
-  opacity: 0.88;
+  border-color: rgba(148, 152, 180, 0.22);
+  opacity: 0.9;
 }
 
 .cave-final-door.is-sealed .cave-door-frame {
   background:
     repeating-linear-gradient(
       135deg,
-      rgba(255, 255, 255, 0.025) 0 2px,
-      transparent 2px 12px
+      rgba(255, 255, 255, 0.024) 0 2px,
+      transparent 2px 13px
     ),
-    radial-gradient(ellipse 75% 58% at 50% 42%, rgba(92, 82, 130, 0.16), rgba(6, 6, 12, 0.96) 76%);
+    radial-gradient(ellipse 75% 60% at 50% 42%, rgba(96, 88, 134, 0.18), rgba(5, 5, 10, 0.97) 78%);
 }
 
 .cave-final-door.is-sealed .cave-door-portal {
   animation: none;
-  opacity: 0.22;
+  opacity: 0.2;
 }
 
 .cave-final-door.is-sealed::after {
-  opacity: 0.18;
+  opacity: 0.22;
 }
 
 .cave-final-door.is-unlocked {
@@ -559,26 +636,30 @@ body.has-candle-bar main.hub-screen {
   border-width: 2px;
   border-color: color-mix(in srgb, var(--accent) 85%, #ffffff);
   box-shadow:
-    0 18px 42px rgba(0, 0, 0, 0.72),
-    0 0 36px color-mix(in srgb, var(--accent) 42%, transparent),
-    inset 0 0 26px color-mix(in srgb, var(--accent) 26%, transparent);
+    0 24px 50px rgba(0, 0, 0, 0.85),
+    0 0 42px color-mix(in srgb, var(--accent) 45%, transparent),
+    inset 0 0 28px color-mix(in srgb, var(--accent) 28%, transparent);
 }
 
 .cave-final-door.is-unlocked .cave-door-frame {
   background:
-    radial-gradient(ellipse 78% 68% at 50% 42%, color-mix(in srgb, var(--accent) 46%, rgba(255, 248, 225, 0.28)), rgba(10, 8, 22, 0.9) 78%);
+    radial-gradient(
+      ellipse 78% 70% at 50% 42%,
+      color-mix(in srgb, var(--accent) 48%, rgba(255, 248, 225, 0.3)),
+      rgba(8, 7, 18, 0.92) 78%
+    );
 }
 
 .cave-final-door.is-unlocked .cave-door-emblem {
-  width: 3.6rem;
-  height: 3.6rem;
-  font-size: 1.7rem;
+  width: 3.5rem;
+  height: 3.5rem;
+  font-size: 1.65rem;
   box-shadow:
-    0 0 28px color-mix(in srgb, var(--accent) 70%, #fff7d6),
-    inset 0 0 12px rgba(255, 255, 255, 0.25);
+    0 0 30px color-mix(in srgb, var(--accent) 72%, #fff7d6),
+    inset 0 0 12px rgba(255, 255, 255, 0.28);
 }
 
-/* Four carved fragment rune sockets on the Final Door */
+/* Four carved diamond rune sockets on the Centre Door */
 .cave-rune-sockets {
   display: flex;
   align-items: center;
@@ -592,91 +673,143 @@ body.has-candle-bar main.hub-screen {
   height: 10px;
   transform: rotate(45deg);
   border-radius: 2px;
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  background: rgba(8, 8, 14, 0.85);
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  background: rgba(6, 6, 12, 0.9);
   transition: background-color 0.45s ease, box-shadow 0.45s ease, border-color 0.45s ease;
 }
 
 .cave-rune-socket.is-lit {
   background: var(--rune-color, var(--accent));
   border-color: #ffffff;
-  box-shadow: 0 0 10px var(--rune-color, var(--accent));
+  box-shadow: 0 0 11px var(--rune-color, var(--accent));
 }
 
 /* ==========================================================================
-   Stone Whisper Bar (Dynamic Door Preview)
+   Floating Whisper Caption Over the Wet Cavern Floor (No Heavy Box)
    ========================================================================== */
 
 .cave-whisper-bar {
   position: relative;
   z-index: 3;
-  margin-top: 1.25rem;
-  padding: 0.7rem 1rem;
-  border-radius: 0.75rem;
-  border: 1px solid color-mix(in srgb, var(--cave-glow) 24%, rgba(255, 255, 255, 0.08));
-  background: rgba(7, 7, 13, 0.74);
-  backdrop-filter: blur(6px);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 2.85rem;
+  margin-top: 1.35rem;
+  min-height: 1.75rem;
+  max-width: 44rem;
+  padding: 0.2rem 1rem;
   text-align: center;
-  transition: border-color 0.35s ease;
 }
 
 .cave-whisper-text {
   margin: 0;
   font-family: "Lora", Georgia, serif;
   font-style: italic;
-  font-size: 0.94rem;
+  font-size: clamp(0.88rem, 1.25vw, 0.98rem);
   line-height: 1.45;
-  color: color-mix(in srgb, var(--text) 82%, transparent);
-  transition: opacity 0.25s ease;
+  color: rgba(232, 230, 244, 0.78);
+  text-shadow:
+    0 2px 14px rgba(0, 0, 0, 0.98),
+    0 0 22px color-mix(in srgb, var(--cave-glow) 35%, transparent);
+  transition: opacity 0.25s ease, color 0.3s ease;
 }
 
 /* ==========================================================================
-   Lower Cavern Ledger (Last Note + Memory Tray)
+   Compact Diegetic Bottom Cave Dock (Last Note + Memory Strip)
+   Keeps desktop 100dvh scroll-free without dashboard boxes.
    ========================================================================== */
 
 .cave-lower-grid {
   display: grid;
   grid-template-columns: 1fr;
-  gap: 1.25rem;
+  gap: 0.85rem;
+  padding-top: 0.65rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  background: linear-gradient(180deg, rgba(6, 7, 12, 0.35), rgba(4, 5, 9, 0.68));
+  backdrop-filter: blur(8px);
+  border-radius: 0.9rem;
+  padding: 0.75rem 1rem;
 }
 
-@media (min-width: 860px) {
+@media (min-width: 900px) {
   .cave-lower-grid {
-    grid-template-columns: minmax(0, 0.88fr) minmax(0, 1.32fr);
-    align-items: start;
+    grid-template-columns: minmax(0, 0.56fr) minmax(0, 1.44fr);
+    align-items: center;
+    gap: 1.15rem;
+    padding: 0.6rem 1rem;
   }
 }
 
 .cave-hub-shell .cave-note-panel {
-  border-radius: 0.95rem;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  background:
-    linear-gradient(180deg, rgba(19, 18, 28, 0.86) 0%, rgba(11, 11, 18, 0.92) 100%);
-  box-shadow:
-    0 12px 28px rgba(0, 0, 0, 0.42),
-    inset 0 1px 0 rgba(255, 255, 255, 0.05);
-  padding: 1rem 1.2rem;
+  border: none;
+  border-radius: 0;
+  padding: 0;
+  background: transparent;
+}
+
+@media (min-width: 900px) {
+  .cave-hub-shell .cave-note-panel {
+    padding-right: 1rem;
+    border-right: 1px solid rgba(255, 255, 255, 0.08);
+  }
+}
+
+.cave-hub-shell .cave-note-panel p {
+  font-size: 1.35rem;
+  line-height: 1.25;
 }
 
 .cave-hub-shell .cave-memory-shelf {
-  border-radius: 0.95rem;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-top: 1px solid rgba(255, 255, 255, 0.1);
-  background:
-    linear-gradient(180deg, rgba(18, 18, 27, 0.82) 0%, rgba(10, 10, 17, 0.9) 100%);
-  box-shadow:
-    0 12px 28px rgba(0, 0, 0, 0.42),
-    inset 0 1px 0 rgba(255, 255, 255, 0.05);
-  padding: 1rem 1.15rem 1.15rem;
+  border: none;
+  padding: 0;
+  background: transparent;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
 }
 
-/* Keep candlelight subtle glow harmonious with carved cave doors */
+/* On desktop, arrange the 6 Polaroid cards in a sleek single-row strip so the entire cave fits in 100dvh */
+@media (min-width: 900px) {
+  .cave-hub-shell .cave-memory-shelf > div[role="list"] {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 0.55rem;
+    padding-top: 0.1rem;
+  }
+
+  .cave-hub-shell .cave-memory-shelf .memory-card.memory-polaroid {
+    padding: 0.24rem 0.24rem 0.36rem;
+  }
+
+  .cave-hub-shell .cave-memory-shelf .memory-polaroid-photo {
+    min-height: 2rem;
+  }
+
+  .cave-hub-shell .cave-memory-shelf .memory-polaroid-icon {
+    font-size: 1.1rem;
+  }
+
+  .cave-hub-shell .cave-memory-shelf .memory-polaroid-caption {
+    padding-top: 0.22rem;
+  }
+
+  .cave-hub-shell .cave-memory-shelf .memory-polaroid-label {
+    font-size: 0.82rem;
+    line-height: 1.08;
+  }
+}
+
+/* Keep utility bar subtle at the bottom-right corner */
+.cave-hub-shell [data-utility-bar="true"] {
+  padding-top: 0;
+  opacity: 0.72;
+  transition: opacity 0.25s ease;
+}
+
+.cave-hub-shell [data-utility-bar="true"]:hover,
+.cave-hub-shell [data-utility-bar="true"]:focus-within {
+  opacity: 1;
+}
+
+/* Harmonize with cursor candlelight overlay */
 body.has-candlelight .cave-door.hub-door:not(:disabled) {
-  border-color: color-mix(in srgb, var(--door-accent, var(--accent)) 50%, rgba(255, 255, 255, 0.14));
+  border-color: color-mix(in srgb, var(--door-accent, var(--accent)) 46%, rgba(110, 115, 140, 0.28));
 }
 
 /* ==========================================================================
@@ -684,16 +817,17 @@ body.has-candlelight .cave-door.hub-door:not(:disabled) {
    ========================================================================== */
 
 @media (prefers-reduced-motion: reduce) {
-  .cave-svg-layer,
+  .cave-world-bg,
+  .cave-world-glow,
+  .cave-arch-gallery,
   .cave-door.hub-door,
   .cave-door-emblem,
-  .cave-door-portal,
-  .cave-atmosphere-glow,
-  .cave-whisper-bar {
+  .cave-door-portal {
     transition: none;
   }
 
-  .cave-mist,
+  .cave-world-fog--back,
+  .cave-world-fog--front,
   .cave-mote,
   .cave-door-portal {
     animation: none;
@@ -705,20 +839,21 @@ body.has-candlelight .cave-door.hub-door:not(:disabled) {
 
   .cave-door.hub-door:not(:disabled):hover,
   .cave-door.hub-door:not(:disabled):focus-visible {
-    transform: none;
+    transform: rotateY(var(--door-tilt)) scale(var(--door-scale));
   }
 }
 
-body[data-reduced-motion="true"] .cave-svg-layer,
+body[data-reduced-motion="true"] .cave-world-bg,
+body[data-reduced-motion="true"] .cave-world-glow,
+body[data-reduced-motion="true"] .cave-arch-gallery,
 body[data-reduced-motion="true"] .cave-door.hub-door,
 body[data-reduced-motion="true"] .cave-door-emblem,
-body[data-reduced-motion="true"] .cave-door-portal,
-body[data-reduced-motion="true"] .cave-atmosphere-glow,
-body[data-reduced-motion="true"] .cave-whisper-bar {
+body[data-reduced-motion="true"] .cave-door-portal {
   transition: none;
 }
 
-body[data-reduced-motion="true"] .cave-mist,
+body[data-reduced-motion="true"] .cave-world-fog--back,
+body[data-reduced-motion="true"] .cave-world-fog--front,
 body[data-reduced-motion="true"] .cave-mote,
 body[data-reduced-motion="true"] .cave-door-portal {
   animation: none;
@@ -730,5 +865,5 @@ body[data-reduced-motion="true"] .cave-motes {
 
 body[data-reduced-motion="true"] .cave-door.hub-door:not(:disabled):hover,
 body[data-reduced-motion="true"] .cave-door.hub-door:not(:disabled):focus-visible {
-  transform: none;
+  transform: rotateY(var(--door-tilt)) scale(var(--door-scale));
 }

@@ -3,7 +3,7 @@ import { ENDINGS, FINAL } from "./data/endings.js";
 import { attachHoldToSpend } from "./effects/holdToSpend.js";
 import { buildPolaroidCardContent } from "./effects/polaroidCards.js";
 import { appendStoryText } from "./effects/storyForgets.js";
-import { createHubDoors } from "./hub.js";
+import { attachCaveParallax, createCaveWorld, createHubDoors } from "./hub.js";
 import { createNoteEditor } from "./notes.js";
 
 let knownSpentIds = null;
@@ -291,8 +291,18 @@ export function renderHub(
 ) {
   container.replaceChildren();
 
+  const isDebug = typeof window !== "undefined"
+    && new URLSearchParams(window.location.search).get("debug") === "1";
+
   const main = document.createElement("main");
-  main.className = "hub-screen";
+  main.className = [
+    "hub-screen",
+    finalUnlocked ? "is-final-unlocked" : "",
+    isDebug ? "has-debug" : ""
+  ].filter(Boolean).join(" ");
+
+  main.append(createCaveWorld());
+  attachCaveParallax(main);
 
   const shell = document.createElement("section");
   shell.className = "cave-hub-shell";
@@ -305,7 +315,7 @@ export function renderHub(
 
   const kicker = document.createElement("span");
   kicker.className = "cave-hub-kicker";
-  kicker.textContent = "The Hub · Memory Cavern";
+  kicker.textContent = "The Forgotten Cave";
 
   const intro = document.createElement("p");
   intro.className = "cave-hub-intro";
@@ -348,7 +358,14 @@ export function renderHub(
       completedIds: state.completed,
       finalUnlocked,
       onEnterSetting,
-      onEnterFinal
+      onEnterFinal,
+      onThemeChange: theme => {
+        if (theme) {
+          main.dataset.activeTheme = theme;
+        } else {
+          delete main.dataset.activeTheme;
+        }
+      }
     })
   );
 

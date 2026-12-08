@@ -1,5 +1,3 @@
-const SVG_NS = "http://www.w3.org/2000/svg";
-
 const THEME_ACCENTS = {
   ship: "#38bdf8",
   hospital: "#6ee7b7",
@@ -8,102 +6,26 @@ const THEME_ACCENTS = {
 };
 
 const MOTE_SEEDS = [
-  { x: "12%", y: "74%", size: "3px", dur: "10s", delay: "-2s", dx: "14px" },
-  { x: "24%", y: "58%", size: "2.5px", dur: "12s", delay: "-5s", dx: "-10px" },
-  { x: "37%", y: "80%", size: "3px", dur: "9s", delay: "-1s", dx: "12px" },
-  { x: "50%", y: "66%", size: "3.5px", dur: "11s", delay: "-4s", dx: "-8px" },
-  { x: "63%", y: "76%", size: "2.5px", dur: "10.5s", delay: "-7s", dx: "10px" },
-  { x: "76%", y: "60%", size: "3px", dur: "13s", delay: "-3s", dx: "-14px" },
-  { x: "88%", y: "72%", size: "2.5px", dur: "9.5s", delay: "-6s", dx: "8px" },
-  { x: "44%", y: "42%", size: "2px", dur: "14s", delay: "-8s", dx: "6px" },
-  { x: "58%", y: "38%", size: "2px", dur: "12.5s", delay: "-2.5s", dx: "-9px" }
+  { x: "9%", y: "76%", size: "2.5px", dur: "11s", delay: "-2s", dx: "16px" },
+  { x: "18%", y: "52%", size: "2px", dur: "13s", delay: "-5s", dx: "-12px" },
+  { x: "27%", y: "68%", size: "3px", dur: "10s", delay: "-1s", dx: "14px" },
+  { x: "38%", y: "82%", size: "2.5px", dur: "12s", delay: "-4s", dx: "-10px" },
+  { x: "48%", y: "60%", size: "3px", dur: "11.5s", delay: "-7s", dx: "12px" },
+  { x: "57%", y: "74%", size: "2.5px", dur: "10.5s", delay: "-3s", dx: "-14px" },
+  { x: "68%", y: "55%", size: "2px", dur: "14s", delay: "-6s", dx: "10px" },
+  { x: "78%", y: "78%", size: "3px", dur: "9.5s", delay: "-8s", dx: "-12px" },
+  { x: "89%", y: "64%", size: "2.5px", dur: "12.5s", delay: "-2.5s", dx: "8px" },
+  { x: "42%", y: "34%", size: "2px", dur: "15s", delay: "-9s", dx: "7px" },
+  { x: "61%", y: "32%", size: "2px", dur: "13.5s", delay: "-4.5s", dx: "-9px" }
 ];
 
-function createSvgElement(tag, attrs = {}) {
-  const el = document.createElementNS(SVG_NS, tag);
-  for (const [key, value] of Object.entries(attrs)) {
-    el.setAttribute(key, String(value));
-  }
-  return el;
-}
-
-function createCaveBackdrop() {
-  const backdrop = document.createElement("div");
-  backdrop.className = "cave-backdrop";
-  backdrop.setAttribute("aria-hidden", "true");
-
-  // Far cavern vault silhouette
-  const farSvg = createSvgElement("svg", {
-    class: "cave-svg-layer cave-svg-far",
-    viewBox: "0 0 1200 520",
-    preserveAspectRatio: "none"
-  });
-  farSvg.append(
-    createSvgElement("path", {
-      d: "M0,0 L1200,0 L1200,140 Q1060,95 940,125 Q800,72 600,90 Q410,70 265,120 Q130,90 0,145 Z",
-      fill: "rgba(18, 17, 29, 0.72)"
-    }),
-    createSvgElement("path", {
-      d: "M0,440 Q210,398 420,422 Q600,388 790,420 Q995,394 1200,435 L1200,520 L0,520 Z",
-      fill: "rgba(7, 7, 13, 0.85)"
-    })
+function isMotionReduced() {
+  return (
+    document.body?.dataset?.reducedMotion === "true"
+    || (typeof window !== "undefined"
+      && typeof window.matchMedia === "function"
+      && window.matchMedia("(prefers-reduced-motion: reduce)").matches)
   );
-
-  // Mid cavern rock ridges and side walls
-  const midSvg = createSvgElement("svg", {
-    class: "cave-svg-layer cave-svg-mid",
-    viewBox: "0 0 1200 520",
-    preserveAspectRatio: "none"
-  });
-  midSvg.append(
-    createSvgElement("path", {
-      d: "M0,0 L135,0 L118,88 L88,168 L110,275 L76,385 L122,462 L0,520 Z",
-      fill: "rgba(11, 11, 19, 0.86)"
-    }),
-    createSvgElement("path", {
-      d: "M1200,0 L1065,0 L1086,92 L1112,175 L1088,280 L1122,388 L1076,464 L1200,520 Z",
-      fill: "rgba(11, 11, 19, 0.86)"
-    }),
-    // Subtle vaulted arch ribs behind the doors
-    createSvgElement("path", {
-      d: "M170,455 Q600,65 1030,455",
-      fill: "none",
-      stroke: "rgba(255, 255, 255, 0.04)",
-      "stroke-width": "2"
-    }),
-    createSvgElement("path", {
-      d: "M295,460 Q600,125 905,460",
-      fill: "none",
-      stroke: "rgba(255, 255, 255, 0.035)",
-      "stroke-width": "1.5"
-    })
-  );
-
-  // Foreground hanging stalactites and cave mouth frame
-  const foreSvg = createSvgElement("svg", {
-    class: "cave-svg-layer cave-svg-fore",
-    viewBox: "0 0 1200 520",
-    preserveAspectRatio: "none"
-  });
-  foreSvg.append(
-    createSvgElement("path", {
-      d: [
-        "M0,0 L1200,0 L1200,62",
-        "L1142,44 L1116,96 L1085,48 L1030,68 L992,112 L960,52",
-        "L890,34 L852,74 L818,30 L740,42 L706,68 L674,26",
-        "L600,38 L538,24 L506,72 L470,36 L390,46 L354,92 L322,42",
-        "L242,58 L206,108 L172,54 L108,42 L76,88 L46,48 L0,68 Z"
-      ].join(" "),
-      fill: "#06060b"
-    }),
-    createSvgElement("path", {
-      d: "M0,482 Q165,456 320,478 Q600,462 880,478 Q1035,456 1200,482 L1200,520 L0,520 Z",
-      fill: "rgba(5, 5, 9, 0.92)"
-    })
-  );
-
-  backdrop.append(farSvg, midSvg, foreSvg);
-  return backdrop;
 }
 
 function createCaveMotes() {
@@ -126,29 +48,50 @@ function createCaveMotes() {
   return container;
 }
 
-function isMotionReduced() {
-  return (
-    document.body?.dataset?.reducedMotion === "true"
-    || (typeof window !== "undefined"
-      && typeof window.matchMedia === "function"
-      && window.matchMedia("(prefers-reduced-motion: reduce)").matches)
-  );
+/**
+ * Builds the full-screen first-person cave backdrop layers:
+ * high-resolution textured cavern artwork, reactive atmospheric lighting,
+ * dual volumetric ground-fog layers, and floating dust/spore particles.
+ */
+export function createCaveWorld() {
+  const world = document.createElement("div");
+  world.className = "cave-world";
+  world.setAttribute("aria-hidden", "true");
+
+  const bg = document.createElement("div");
+  bg.className = "cave-world-bg";
+
+  const glow = document.createElement("div");
+  glow.className = "cave-world-glow";
+
+  const fogBack = document.createElement("div");
+  fogBack.className = "cave-world-fog cave-world-fog--back";
+
+  const fogFront = document.createElement("div");
+  fogFront.className = "cave-world-fog cave-world-fog--front";
+
+  world.append(bg, glow, fogBack, fogFront, createCaveMotes());
+  return world;
 }
 
-function attachStageParallax(stage) {
-  stage.addEventListener("pointermove", event => {
+/**
+ * Attaches gentle first-person camera parallax directly to the Hub <main> element
+ * so listeners are automatically garbage-collected when leaving the Hub.
+ */
+export function attachCaveParallax(hubMain) {
+  hubMain.addEventListener("pointermove", event => {
     if (event.pointerType === "touch" || isMotionReduced()) return;
-    const rect = stage.getBoundingClientRect();
+    const rect = hubMain.getBoundingClientRect();
     if (!rect.width || !rect.height) return;
     const normX = (event.clientX - rect.left) / rect.width - 0.5;
     const normY = (event.clientY - rect.top) / rect.height - 0.5;
-    stage.style.setProperty("--px", `${(normX * -14).toFixed(2)}px`);
-    stage.style.setProperty("--py", `${(normY * -8).toFixed(2)}px`);
+    hubMain.style.setProperty("--px", `${(normX * -18).toFixed(2)}px`);
+    hubMain.style.setProperty("--py", `${(normY * -10).toFixed(2)}px`);
   });
 
-  stage.addEventListener("pointerleave", () => {
-    stage.style.setProperty("--px", "0px");
-    stage.style.setProperty("--py", "0px");
+  hubMain.addEventListener("pointerleave", () => {
+    hubMain.style.setProperty("--px", "0px");
+    hubMain.style.setProperty("--py", "0px");
   });
 }
 
@@ -266,8 +209,8 @@ function createFinalSanctumDoor({ settings, completedIds, finalUnlocked, onEnter
 }
 
 /**
- * Builds the interactive Cave Hub sanctuary (four carved-stone memory archways
- * flanking the sealed/unlocked centre door, with reactive lighting and whisper preview).
+ * Builds the ancient carved-stone doorways standing directly inside the Forgotten Cave,
+ * plus the subtle floating whisper caption over the wet cave floor.
  * Receives precomputed unlock status so no game rules live here.
  */
 export function createHubDoors({
@@ -275,15 +218,16 @@ export function createHubDoors({
   completedIds,
   finalUnlocked,
   onEnterSetting,
-  onEnterFinal
+  onEnterFinal,
+  onThemeChange
 }) {
   const stage = document.createElement("section");
-  stage.className = finalUnlocked ? "cave-stage is-final-unlocked" : "cave-stage";
+  stage.className = "cave-stage";
   stage.setAttribute("aria-label", "Memory doors");
 
   const defaultWhisper = finalUnlocked
     ? "The seal has broken. The centre archway waits for you."
-    : "Hover or focus a doorway to listen beyond the stone.";
+    : "Step closer to a doorway to listen beyond the stone.";
 
   const whisperBar = document.createElement("div");
   whisperBar.className = "cave-whisper-bar";
@@ -294,25 +238,13 @@ export function createHubDoors({
   whisperBar.append(whisperText);
 
   const setCavernFocus = (theme, text) => {
-    if (theme) {
-      stage.dataset.activeTheme = theme;
-    } else {
-      delete stage.dataset.activeTheme;
-    }
+    onThemeChange?.(theme);
     whisperText.textContent = text || defaultWhisper;
   };
 
   const resetCavernFocus = () => {
     setCavernFocus(null, defaultWhisper);
   };
-
-  const atmosphereGlow = document.createElement("div");
-  atmosphereGlow.className = "cave-atmosphere-glow";
-  atmosphereGlow.setAttribute("aria-hidden", "true");
-
-  const mist = document.createElement("div");
-  mist.className = "cave-mist";
-  mist.setAttribute("aria-hidden", "true");
 
   const gallery = document.createElement("div");
   gallery.className = "cave-arch-gallery";
@@ -358,16 +290,6 @@ export function createHubDoors({
     );
   });
 
-  stage.append(
-    createCaveBackdrop(),
-    atmosphereGlow,
-    mist,
-    createCaveMotes(),
-    gallery,
-    whisperBar
-  );
-
-  attachStageParallax(stage);
-
+  stage.append(gallery, whisperBar);
   return stage;
 }
