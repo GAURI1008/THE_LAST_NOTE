@@ -23,17 +23,44 @@ import {
 } from "./engine.js";
 import {
   applyColourDrain,
+  prefersReducedMotion,
   renderEnding,
   renderFinal,
   renderHub,
   renderNote,
   renderResult,
   renderScene,
+  renderTitle,
   renderUtilityBar
 } from "./ui.js";
 
+const REDUCED_MOTION_KEY = "lastNote:reducedMotion:v1";
 const app = document.getElementById("app");
 const isDebugMode = new URLSearchParams(window.location.search).get("debug") === "1";
+
+function loadReducedMotionPreference() {
+  try {
+    const saved = window.localStorage.getItem(REDUCED_MOTION_KEY);
+    if (saved === "true" || saved === "false") {
+      return saved === "true";
+    }
+  } catch {
+    // Ignore storage errors and fall back to OS preference.
+  }
+  return prefersReducedMotion();
+}
+
+function saveReducedMotionPreference(enabled) {
+  try {
+    window.localStorage.setItem(REDUCED_MOTION_KEY, String(enabled));
+  } catch {
+    // Ignore storage errors; preference still applies for this session.
+  }
+}
+
+let showTitle = true;
+let reducedMotion = loadReducedMotionPreference();
+let hasSave = false;
 
 function handleEnterSetting(settingId) {
   enterSetting(settingId);
@@ -65,8 +92,22 @@ function handleChooseEnding(finalChoice) {
   render();
 }
 
+function handleStartFromTitle() {
+  showTitle = false;
+  render();
+}
+
+function handleToggleReducedMotion() {
+  reducedMotion = !reducedMotion;
+  saveReducedMotionPreference(reducedMotion);
+  render();
+  app.querySelector('[data-reduced-motion-toggle="true"]')?.focus();
+}
+
 function handlePlayAgain() {
   startNewGame();
+  hasSave = false;
+  showTitle = false;
   render();
 }
 
@@ -112,12 +153,63 @@ function renderExtras() {
   }
 }
 
+function handleGlobalKeydown(event) {
+  if (showTitle || event.ctrlKey || event.metaKey || event.altKey) return;
+
+  const tagName = event.target?.tagName;
+  if (tagName === "INPUT" || tagName === "TEXTAREA" || tagName === "SELECT") {
+    return;
+  }
+
+  const state = getState();
+  if (state.phase === "scene" || state.phase === "final") {
+    if (event.key >= "1" && event.key <= "4") {
+      const choiceBtn = app.querySelector(`[data-choice-index="${event.key}"]`);
+      if (choiceBtn && !choiceBtn.disabled) {
+        event.preventDefault();
+        choiceBtn.click();
+      }
+    }
+    return;
+  }
+
+  if (state.phase === "hub") {
+    const isNext = event.key === "ArrowRight" || event.key === "ArrowDown";
+    const isPrev = event.key === "ArrowLeft" || event.key === "ArrowUp";
+    if (!isNext && !isPrev) return;
+
+    const doors = [...app.querySelectorAll(".hub-door:not(:disabled)")];
+    if (doors.length === 0) return;
+
+    event.preventDefault();
+    const currentIndex = doors.indexOf(document.activeElement);
+    if (currentIndex === -1) {
+      doors[isNext ? 0 : doors.length - 1].focus();
+    } else {
+      const step = isNext ? 1 : -1;
+      const nextIndex = (currentIndex + step + doors.length) % doors.length;
+      doors[nextIndex].focus();
+    }
+  }
+}
+
 function render() {
   const state = getState();
   const setting = SETTINGS.find(item => item.id === state.currentSetting) ?? null;
-  const isSettingScreen = state.phase === "scene" || state.phase === "result" || state.phase === "note";
+  const isSettingScreen = !showTitle && (state.phase === "scene" || state.phase === "result" || state.phase === "note");
   document.body.dataset.theme = isSettingScreen && setting ? setting.theme : "hub";
+  document.body.dataset.reducedMotion = String(reducedMotion);
   applyColourDrain(state.memories);
+
+  if (showTitle) {
+    renderTitle(app, {
+      hasSave,
+      reducedMotion,
+      onStart: handleStartFromTitle,
+      onToggleReducedMotion: handleToggleReducedMotion
+    });
+    return;
+  }
 
   if (state.phase === "hub") {
     renderHub(
@@ -148,5 +240,6 @@ function render() {
   renderExtras();
 }
 
-loadGame();
+hasSave = loadGame();
+document.addEventListener("keydown", handleGlobalKeydown);
 render();

@@ -44,7 +44,7 @@ export function createNoteEditor({ maxChars = NOTE_MAX_CHARS, onSubmit }) {
   textarea.maxLength = maxChars;
   textarea.placeholder = "Write a clue to remember (or leave blank)...";
   textarea.setAttribute("aria-label", "Note for your next self");
-  textarea.className = "font-note text-2xl w-full rounded-lg border border-current/30 bg-transparent px-4 py-3 focus:outline-none focus:border-current/80 resize-none";
+  textarea.className = "font-note text-2xl w-full rounded-lg border border-current/30 bg-transparent px-4 py-3 focus:border-current/80 resize-none";
 
   const footer = document.createElement("div");
   footer.className = "flex items-center justify-between gap-4";

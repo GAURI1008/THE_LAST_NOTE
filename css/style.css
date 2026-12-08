@@ -53,7 +53,8 @@ main {
   font-family: "Caveat", cursive;
 }
 
-button:focus-visible {
+button:focus-visible,
+textarea:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 3px;
 }
@@ -131,4 +132,15 @@ button:focus-visible {
   .corrupted-block {
     animation: none;
   }
+}
+
+body[data-reduced-motion="true"],
+body[data-reduced-motion="true"] main,
+body[data-reduced-motion="true"] .hub-door,
+body[data-reduced-motion="true"] .memory-card {
+  transition: none;
+}
+
+body[data-reduced-motion="true"] .corrupted-block {
+  animation: none;
 }
