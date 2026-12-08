@@ -6,6 +6,7 @@ import { createHubDoors } from "./hub.js";
 import { createNoteEditor } from "./notes.js";
 
 let knownSpentIds = null;
+let announceTimerId = null;
 
 export function prefersReducedMotion() {
   return typeof window !== "undefined"
@@ -29,11 +30,16 @@ export function announceToScreenReader(message) {
     announcer.setAttribute("aria-atomic", "true");
     document.body.append(announcer);
   }
-  // Clear first and update on next frame so screen readers always announce across full re-renders.
+  // Clear first and update on the next tick so screen readers always announce across full re-renders.
+  if (announceTimerId !== null) {
+    clearTimeout(announceTimerId);
+    announceTimerId = null;
+  }
   announcer.textContent = "";
-  requestAnimationFrame(() => {
+  announceTimerId = setTimeout(() => {
+    announceTimerId = null;
     announcer.textContent = message;
-  });
+  }, 20);
 }
 
 export function computeSaturation(memories) {
