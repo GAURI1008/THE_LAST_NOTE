@@ -1,8 +1,10 @@
 import { EFFECTS, SETTINGS } from "./config.js";
 import { renderDebugPanel } from "./debug.js";
+import { captureCardSnapshot, clearAshBurst, playAshBurst } from "./effects/ashBurst.js";
 import { clearCandleCounter, renderCandleCounter } from "./effects/candles.js";
 import { clearCandlelight, renderCandlelight } from "./effects/candlelight.js";
 import { applyEndingPayoff, clearEndingEffects } from "./effects/endingPayoffs.js";
+import { cancelActiveHold, cancelKeyboardHold, startKeyboardHold } from "./effects/holdToSpend.js";
 import { captureNoteSnapshot, playSealAnimation } from "./effects/sealAnimation.js";
 import {
   chooseEnding,
@@ -26,6 +28,7 @@ import {
   submitNote
 } from "./engine.js";
 import {
+  announceToScreenReader,
   applyColourDrain,
   prefersReducedMotion,
   renderEnding,
@@ -39,6 +42,7 @@ import {
 } from "./ui.js";
 
 const REDUCED_MOTION_KEY = "lastNote:reducedMotion:v1";
+const QUICK_SPEND_KEY = "lastNote:quickSpend:v1";
 const app = document.getElementById("app");
 const isDebugMode = new URLSearchParams(window.location.search).get("debug") === "1";
 
@@ -62,8 +66,33 @@ function saveReducedMotionPreference(enabled) {
   }
 }
 
+function loadQuickSpendPreference(isReducedMotion) {
+  if (isReducedMotion) {
+    saveQuickSpendPreference(true);
+    return true;
+  }
+  try {
+    const saved = window.localStorage.getItem(QUICK_SPEND_KEY);
+    if (saved === "true" || saved === "false") {
+      return saved === "true";
+    }
+  } catch {
+    // Ignore storage errors and default to hold-to-spend.
+  }
+  return false;
+}
+
+function saveQuickSpendPreference(enabled) {
+  try {
+    window.localStorage.setItem(QUICK_SPEND_KEY, String(enabled));
+  } catch {
+    // Ignore storage errors; preference still applies for this session.
+  }
+}
+
 let showTitle = true;
 let reducedMotion = loadReducedMotionPreference();
+let quickSpend = loadQuickSpendPreference(reducedMotion);
 let hasSave = false;
 
 function handleEnterSetting(settingId) {
@@ -77,8 +106,33 @@ function handleEnterFinal() {
 }
 
 function handleChoose(choiceId) {
+  const isSpend = typeof choiceId === "string" && choiceId.startsWith("spend:");
+  const cardId = isSpend ? choiceId.slice("spend:".length) : null;
+  const wasUnspent = cardId
+    ? getState().memories.some(memory => memory.id === cardId && !memory.spent)
+    : false;
+  const cardSnapshot = wasUnspent && EFFECTS.ashBurst
+    ? captureCardSnapshot(app, cardId)
+    : null;
+
   chooseOption(choiceId);
+
+  const afterState = getState();
+  const spentCard = wasUnspent
+    ? afterState.memories.find(memory => memory.id === cardId && memory.spent) ?? null
+    : null;
+
   render();
+
+  if (spentCard) {
+    if (EFFECTS.ashBurst) {
+      playAshBurst(cardSnapshot, app, cardId);
+    }
+    if (afterState.phase !== "scene") {
+      // Result screen has no memory tray, so announce the spent memory explicitly.
+      announceToScreenReader(`${spentCard.text} — forgotten.`);
+    }
+  }
 }
 
 function handleContinue() {
@@ -108,11 +162,23 @@ function handleStartFromTitle() {
 function handleToggleReducedMotion() {
   reducedMotion = !reducedMotion;
   saveReducedMotionPreference(reducedMotion);
+  if (reducedMotion) {
+    quickSpend = true;
+    saveQuickSpendPreference(true);
+  }
   render();
   app.querySelector('[data-reduced-motion-toggle="true"]')?.focus();
 }
 
+function handleToggleQuickSpend() {
+  quickSpend = !quickSpend;
+  saveQuickSpendPreference(quickSpend);
+  render();
+  app.querySelector('[data-quick-spend-toggle="true"]')?.focus();
+}
+
 function handlePlayAgain() {
+  clearAshBurst();
   startNewGame();
   hasSave = false;
   showTitle = false;
@@ -147,7 +213,9 @@ function handleDebugClearSave() {
 function renderExtras() {
   renderUtilityBar(app, {
     onNewGame: handlePlayAgain,
-    showStorageWarning: consumeStorageWarning()
+    showStorageWarning: consumeStorageWarning(),
+    quickSpend,
+    onToggleQuickSpend: handleToggleQuickSpend
   });
 
   if (isDebugMode) {
@@ -175,7 +243,16 @@ function handleGlobalKeydown(event) {
       const choiceBtn = app.querySelector(`[data-choice-index="${event.key}"]`);
       if (choiceBtn && !choiceBtn.disabled) {
         event.preventDefault();
-        choiceBtn.click();
+        if (event.repeat) return;
+        if (
+          state.phase === "scene"
+          && choiceBtn.dataset.choiceKind === "spend"
+          && choiceBtn.dataset.spendMode === "hold"
+        ) {
+          startKeyboardHold(choiceBtn, event.key);
+        } else {
+          choiceBtn.click();
+        }
       }
     }
     return;
@@ -201,7 +278,14 @@ function handleGlobalKeydown(event) {
   }
 }
 
+function handleGlobalKeyup(event) {
+  if (event.key >= "1" && event.key <= "4") {
+    cancelKeyboardHold(event.key);
+  }
+}
+
 function render() {
+  cancelActiveHold();
   const state = getState();
   const setting = SETTINGS.find(item => item.id === state.currentSetting) ?? null;
   const isSettingScreen = !showTitle && (state.phase === "scene" || state.phase === "result" || state.phase === "note");
@@ -228,8 +312,10 @@ function render() {
     renderTitle(app, {
       hasSave,
       reducedMotion,
+      quickSpend,
       onStart: handleStartFromTitle,
-      onToggleReducedMotion: handleToggleReducedMotion
+      onToggleReducedMotion: handleToggleReducedMotion,
+      onToggleQuickSpend: handleToggleQuickSpend
     });
     return;
   }
@@ -256,7 +342,7 @@ function render() {
     const gate = getCurrentGate();
     const choices = getGateChoices();
     if (gate && setting) {
-      renderScene(app, setting, state, gate, choices, handleChoose, latestNoteCorrupted());
+      renderScene(app, setting, state, gate, choices, handleChoose, latestNoteCorrupted(), { quickSpend });
     }
   }
 
@@ -282,4 +368,6 @@ function render() {
 
 hasSave = loadGame();
 document.addEventListener("keydown", handleGlobalKeydown);
+document.addEventListener("keyup", handleGlobalKeyup);
+window.addEventListener("blur", cancelActiveHold);
 render();

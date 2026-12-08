@@ -101,7 +101,7 @@ textarea:focus-visible {
 }
 
 .memory-card {
-  transition: all 1s;
+  transition: transform 0.22s ease;
 }
 
 .memory-card.is-spent {

@@ -429,3 +429,153 @@ body[data-reduced-motion="true"] .ink-bottle-fill {
     transform: scale(0.98);
   }
 }
+
+/* Polaroid memory cards. */
+.memory-card.memory-polaroid {
+  background: #f6f3eb;
+  color: #1f1d1a;
+  padding: 0.4rem 0.4rem 0.65rem;
+  border-radius: 3px;
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  box-shadow:
+    0 5px 14px rgba(0, 0, 0, 0.36),
+    0 1px 2px rgba(0, 0, 0, 0.24);
+  transform: rotate(var(--card-rot, 0deg));
+  transition: transform 0.22s ease;
+}
+
+.memory-card.memory-polaroid:not(.is-spent):hover {
+  transform: rotate(calc(var(--card-rot, 0deg) * 0.25)) translateY(-2px) scale(1.02);
+}
+
+.memory-polaroid-photo {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 3rem;
+  border-radius: 1px;
+  background: linear-gradient(
+    155deg,
+    color-mix(in srgb, var(--bg) 80%, var(--accent)),
+    color-mix(in srgb, var(--bg) 94%, #000000)
+  );
+  box-shadow: inset 0 0 10px rgba(0, 0, 0, 0.35);
+}
+
+.memory-polaroid-icon {
+  font-size: 1.45rem;
+  line-height: 1;
+}
+
+.memory-polaroid-caption {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.1rem;
+  padding-top: 0.4rem;
+  text-align: center;
+}
+
+.memory-polaroid-label {
+  font-size: 1.05rem;
+  line-height: 1.15;
+  color: #1f1d1a;
+  font-weight: 600;
+}
+
+.memory-polaroid-status {
+  font-size: 0.65rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-style: italic;
+  color: #57534e;
+}
+
+/* Ash-particle burst canvas attached directly to document.body (outside <main>). */
+#ash-burst-canvas {
+  position: fixed;
+  pointer-events: none;
+  z-index: 35;
+}
+
+/* Hold-to-spend progress ring and subtle trembling on SPEND choice buttons. */
+.spend-hold-btn {
+  --hold-progress: 0;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+}
+
+.spend-hold-btn.is-holding {
+  animation: hold-tremble 0.14s linear infinite;
+  filter: brightness(1.06);
+}
+
+.spend-hold-ring {
+  transform: rotate(-90deg);
+  overflow: visible;
+  flex-shrink: 0;
+}
+
+.spend-hold-track {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  opacity: 0.25;
+}
+
+.spend-hold-progress {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-dasharray: 56.55;
+  stroke-dashoffset: calc(56.55 * (1 - var(--hold-progress, 0)));
+}
+
+.spend-confirm-row {
+  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+
+@keyframes hold-tremble {
+  0%, 100% {
+    transform: translate3d(0, 0, 0);
+  }
+  20% {
+    transform: translate3d(-1.2px, 0.5px, 0);
+  }
+  45% {
+    transform: translate3d(1.2px, -0.5px, 0);
+  }
+  70% {
+    transform: translate3d(-0.8px, -0.6px, 0);
+  }
+  88% {
+    transform: translate3d(0.9px, 0.5px, 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .memory-card.memory-polaroid {
+    transition: none;
+  }
+  .memory-card.memory-polaroid:not(.is-spent):hover {
+    transform: rotate(var(--card-rot, 0deg));
+  }
+  .spend-hold-btn.is-holding {
+    animation: none;
+  }
+}
+
+body[data-reduced-motion="true"] .memory-card.memory-polaroid {
+  transition: none;
+}
+
+body[data-reduced-motion="true"] .memory-card.memory-polaroid:not(.is-spent):hover {
+  transform: rotate(var(--card-rot, 0deg));
+}
+
+body[data-reduced-motion="true"] .spend-hold-btn.is-holding {
+  animation: none;
+}
