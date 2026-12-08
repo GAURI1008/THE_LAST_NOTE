@@ -3,14 +3,32 @@ import { ENDINGS, FINAL } from "./data/endings.js";
 import { createHubDoors } from "./hub.js";
 import { createNoteEditor } from "./notes.js";
 
+let knownSpentIds = null;
+
+function prefersReducedMotion() {
+  return typeof window !== "undefined"
+    && typeof window.matchMedia === "function"
+    && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
+export function computeSaturation(memories) {
+  const total = memories.length || 6;
+  const spentCount = memories.filter(memory => memory.spent).length;
+  return Number((1 - 0.7 * (spentCount / total)).toFixed(4));
+}
+
+export function applyColourDrain(memories) {
+  document.body.style.setProperty("--sat", String(computeSaturation(memories)));
+}
+
 function appendClueHighlightedText(parent, text) {
   const parts = text.split(/(\[\[.*?\]\])/g);
   for (const part of parts) {
     if (part.startsWith("[[") && part.endsWith("]]")) {
-      const span = document.createElement("span");
-      span.className = "clue-highlight";
-      span.textContent = part.slice(2, -2);
-      parent.append(span);
+      const mark = document.createElement("mark");
+      mark.className = "clue-highlight";
+      mark.textContent = part.slice(2, -2);
+      parent.append(mark);
     } else if (part) {
       parent.append(document.createTextNode(part));
     }
@@ -51,6 +69,10 @@ function createMemoryTray(memories) {
   const grid = document.createElement("div");
   grid.className = "grid grid-cols-2 sm:grid-cols-3 gap-2.5";
 
+  const isFirstRender = knownSpentIds === null;
+  const previousSpent = knownSpentIds ?? new Set();
+  const reduceMotion = prefersReducedMotion();
+
   for (const memory of memories) {
     const card = document.createElement("div");
     card.className = "memory-card rounded-lg border border-current/20 px-3 py-2.5 flex flex-col gap-1";
@@ -58,7 +80,13 @@ function createMemoryTray(memories) {
     card.dataset.spent = String(memory.spent);
 
     if (memory.spent) {
-      card.classList.add("is-spent");
+      const newlySpent = !isFirstRender && !previousSpent.has(memory.id);
+      if (newlySpent && !reduceMotion) {
+        // Defer .is-spent one frame so the 1s CSS dissolve transition plays after re-render.
+        requestAnimationFrame(() => requestAnimationFrame(() => card.classList.add("is-spent")));
+      } else {
+        card.classList.add("is-spent");
+      }
     }
 
     const top = document.createElement("div");
@@ -84,6 +112,7 @@ function createMemoryTray(memories) {
     grid.append(card);
   }
 
+  knownSpentIds = new Set(memories.filter(memory => memory.spent).map(memory => memory.id));
   section.append(grid);
   return section;
 }

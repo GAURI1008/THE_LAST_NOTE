@@ -22,6 +22,7 @@ import {
   submitNote
 } from "./engine.js";
 import {
+  applyColourDrain,
   renderEnding,
   renderFinal,
   renderHub,
@@ -116,6 +117,7 @@ function render() {
   const setting = SETTINGS.find(item => item.id === state.currentSetting) ?? null;
   const isSettingScreen = state.phase === "scene" || state.phase === "result" || state.phase === "note";
   document.body.dataset.theme = isSettingScreen && setting ? setting.theme : "hub";
+  applyColourDrain(state.memories);
 
   if (state.phase === "hub") {
     renderHub(

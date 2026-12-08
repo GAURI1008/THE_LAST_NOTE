@@ -36,6 +36,13 @@ body {
   font-family: "Inter", system-ui, sans-serif;
   min-height: 100vh;
   margin: 0;
+  transition: background-color 0.4s ease, color 0.4s ease;
+}
+
+/* Colour drain driven by --sat on <body> (1 - 0.7 * spentCount / 6). */
+main {
+  filter: saturate(var(--sat, 1));
+  transition: filter 0.8s ease;
 }
 
 .font-story {
@@ -56,8 +63,40 @@ button:focus-visible {
   color: var(--accent);
   padding: 0.08em 0.35em;
   border-radius: 0.25rem;
-  box-shadow: 0 0 10px color-mix(in srgb, var(--accent) 35%, transparent);
+  box-shadow: 0 0 12px color-mix(in srgb, var(--accent) 45%, transparent);
   font-weight: 600;
+}
+
+.hub-door {
+  transition: border-color 0.3s ease, box-shadow 0.3s ease, background-color 0.3s ease;
+}
+
+.hub-door[data-door-theme="ship"] {
+  --door-accent: #38bdf8;
+}
+
+.hub-door[data-door-theme="hospital"] {
+  --door-accent: #6ee7b7;
+}
+
+.hub-door[data-door-theme="library"] {
+  --door-accent: #f5b942;
+}
+
+.hub-door[data-door-theme="train"] {
+  --door-accent: #c084fc;
+}
+
+.hub-final-door.is-unlocked {
+  --door-accent: var(--accent);
+}
+
+.hub-door:not(:disabled):hover,
+.hub-door:not(:disabled):focus-visible {
+  border-color: var(--door-accent, var(--accent));
+  box-shadow:
+    0 0 16px color-mix(in srgb, var(--door-accent, var(--accent)) 35%, transparent),
+    inset 0 0 12px color-mix(in srgb, var(--door-accent, var(--accent)) 12%, transparent);
 }
 
 .memory-card {
@@ -83,6 +122,9 @@ button:focus-visible {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  body,
+  main,
+  .hub-door,
   .memory-card {
     transition: none;
   }
