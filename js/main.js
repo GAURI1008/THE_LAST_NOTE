@@ -3,6 +3,7 @@ import { renderDebugPanel } from "./debug.js";
 import { clearCandleCounter, renderCandleCounter } from "./effects/candles.js";
 import { clearCandlelight, renderCandlelight } from "./effects/candlelight.js";
 import { applyEndingPayoff, clearEndingEffects } from "./effects/endingPayoffs.js";
+import { captureNoteSnapshot, playSealAnimation } from "./effects/sealAnimation.js";
 import {
   chooseEnding,
   chooseOption,
@@ -86,8 +87,12 @@ function handleContinue() {
 }
 
 function handleSealNote(text) {
+  const snapshot = EFFECTS.sealAnimation ? captureNoteSnapshot(app, text) : null;
   submitNote(text);
   render();
+  if (EFFECTS.sealAnimation && snapshot) {
+    playSealAnimation(snapshot);
+  }
 }
 
 function handleChooseEnding(finalChoice) {

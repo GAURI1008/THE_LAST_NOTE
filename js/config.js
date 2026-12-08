@@ -16,5 +16,7 @@ export const EFFECTS = {
   colourDrain: true,
   endingPayoffs: true,
   candles: true,
-  candlelight: true
+  candlelight: true,
+  inkBottle: true,
+  sealAnimation: true
 };
