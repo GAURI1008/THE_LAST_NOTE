@@ -5,7 +5,7 @@ body[data-theme="hub"] {
   --bg-umber: #221c17;
   --bg: var(--bg-charcoal);
   --text: #e6dec8;
-  --text-secondary: #989288;
+  --text-secondary: #aca69b;
   --accent: #c5b698;
   --color-ship: #3d7ea6;
   --color-hospital: #95b8a8;
@@ -87,9 +87,11 @@ main {
 }
 
 button:focus-visible,
-textarea:focus-visible {
-  outline: 2px solid var(--accent);
+textarea:focus-visible,
+input:focus-visible {
+  outline: 2px solid #f0e8d4;
   outline-offset: 3px;
+  box-shadow: 0 0 0 4px rgba(14, 14, 16, 0.72);
 }
 
 .clue-highlight {
@@ -125,8 +127,8 @@ textarea:focus-visible {
   --door-accent: var(--accent);
 }
 
-.hub-door:not(:disabled):hover,
-.hub-door:not(:disabled):focus-visible {
+.hub-door:not(:disabled):not([aria-disabled="true"]):hover,
+.hub-door:not(:disabled):not([aria-disabled="true"]):focus-visible {
   border-color: var(--door-accent, var(--accent));
   box-shadow:
     0 0 16px color-mix(in srgb, var(--door-accent, var(--accent)) 35%, transparent),

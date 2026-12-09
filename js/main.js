@@ -103,6 +103,7 @@ let showTitle = true;
 let reducedMotion = loadReducedMotionPreference();
 let quickSpend = loadQuickSpendPreference(reducedMotion);
 let hasSave = false;
+let lastKnownFinalUnlocked = false;
 
 function handleEnterSetting(settingId) {
   enterSetting(settingId);
@@ -137,10 +138,7 @@ function handleChoose(choiceId) {
     if (EFFECTS.ashBurst) {
       playAshBurst(cardSnapshot, app, cardId);
     }
-    if (afterState.phase !== "scene") {
-      // Result screen has no memory tray, so announce the spent memory explicitly.
-      announceToScreenReader(`${spentCard.text} — forgotten.`);
-    }
+    announceToScreenReader(`${spentCard.text} — memory spent and forgotten.`);
   }
 }
 
@@ -177,6 +175,7 @@ function handleToggleReducedMotion() {
     saveQuickSpendPreference(true);
   }
   render();
+  announceToScreenReader(reducedMotion ? "Reduced motion enabled." : "Reduced motion disabled.");
   app.querySelector('[data-reduced-motion-toggle="true"]')?.focus();
 }
 
@@ -184,6 +183,7 @@ function handleToggleQuickSpend() {
   quickSpend = !quickSpend;
   saveQuickSpendPreference(quickSpend);
   render();
+  announceToScreenReader(quickSpend ? "Quick spend enabled." : "Quick spend disabled.");
   app.querySelector('[data-quick-spend-toggle="true"]')?.focus();
 }
 
@@ -228,6 +228,8 @@ function renderExtras() {
   renderUtilityBar(app, {
     onNewGame: handlePlayAgain,
     showStorageWarning: consumeStorageWarning(),
+    reducedMotion,
+    onToggleReducedMotion: handleToggleReducedMotion,
     quickSpend,
     onToggleQuickSpend: handleToggleQuickSpend
   });
@@ -268,6 +270,22 @@ function handleGlobalKeydown(event) {
           choiceBtn.click();
         }
       }
+      return;
+    }
+
+    const isNext = event.key === "ArrowDown" || event.key === "ArrowRight";
+    const isPrev = event.key === "ArrowUp" || event.key === "ArrowLeft";
+    if (isNext || isPrev) {
+      const choices = [...app.querySelectorAll("[data-choice-index]:not(:disabled)")];
+      if (choices.length === 0) return;
+      event.preventDefault();
+      const currentIndex = choices.indexOf(document.activeElement);
+      if (currentIndex === -1) {
+        choices[isNext ? 0 : choices.length - 1].focus();
+      } else {
+        const step = isNext ? 1 : -1;
+        choices[(currentIndex + step + choices.length) % choices.length].focus();
+      }
     }
     return;
   }
@@ -276,14 +294,37 @@ function handleGlobalKeydown(event) {
     if (isDoorTransitionActive() || isHubOpeningActive()) {
       return;
     }
+
+    if (event.key >= "1" && event.key <= "4") {
+      const slotIndex = Number(event.key) - 1;
+      const door = app.querySelector(`.ancient-door[data-door-slot="${slotIndex}"]`);
+      if (door) {
+        event.preventDefault();
+        if (event.repeat) return;
+        door.focus();
+        door.click();
+      }
+      return;
+    }
+
     const isNext = event.key === "ArrowRight" || event.key === "ArrowDown";
     const isPrev = event.key === "ArrowLeft" || event.key === "ArrowUp";
-    if (!isNext && !isPrev) return;
+    const isFirst = event.key === "Home";
+    const isLast = event.key === "End";
+    if (!isNext && !isPrev && !isFirst && !isLast) return;
 
-    const doors = [...app.querySelectorAll(".hub-door:not(:disabled)")];
+    const doors = [...app.querySelectorAll(".hub-door")];
     if (doors.length === 0) return;
 
     event.preventDefault();
+    if (isFirst) {
+      doors[0].focus();
+      return;
+    }
+    if (isLast) {
+      doors[doors.length - 1].focus();
+      return;
+    }
     const currentIndex = doors.indexOf(document.activeElement);
     if (currentIndex === -1) {
       doors[isNext ? 0 : doors.length - 1].focus();
@@ -345,15 +386,20 @@ function render() {
   }
 
   if (state.phase === "hub") {
+    const finalUnlocked = isFinalDoorUnlocked();
     renderHub(
       app,
       SETTINGS,
       state,
       latestNoteCorrupted(),
-      isFinalDoorUnlocked(),
+      finalUnlocked,
       handleEnterSetting,
       handleEnterFinal
     );
+    if (finalUnlocked && !lastKnownFinalUnlocked) {
+      announceToScreenReader("All four memory doors are restored. The Final Door is now unlocked.");
+    }
+    lastKnownFinalUnlocked = finalUnlocked;
   } else if (state.phase === "result" && setting) {
     renderResult(app, setting, state, handleContinue);
   } else if (state.phase === "note" && setting) {

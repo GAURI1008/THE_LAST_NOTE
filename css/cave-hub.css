@@ -475,11 +475,13 @@ main.hub-screen[data-spent-count="6"] .cave-mote[data-mote-tier="2"] {
 }
 
 .cave-hub-kicker {
+  margin: 0;
   font-family: var(--font-display);
-  font-size: 0.66rem;
+  font-size: 0.68rem;
+  font-weight: 500;
   letter-spacing: 0.28em;
   text-transform: uppercase;
-  color: var(--text-secondary, #989288);
+  color: var(--text-secondary, #aca69b);
   text-shadow: 0 2px 8px rgba(0, 0, 0, 0.9);
 }
 
@@ -805,7 +807,7 @@ main.hub-screen[data-spent-count="6"] .cave-mote[data-mote-tier="2"] {
   transition: opacity 0.38s ease, transform 0.42s ease, filter 0.38s ease;
 }
 
-/* Threshold Title Plate: subtly carved at rest, reveals brightly on hover/focus */
+/* Threshold Title Plate: legible at rest with non-colour state cue, brightens on hover/focus */
 .ancient-door-plate {
   position: relative;
   z-index: 4;
@@ -816,8 +818,8 @@ main.hub-screen[data-spent-count="6"] .cave-mote[data-mote-tier="2"] {
   margin-top: 0.35rem;
   padding: 0.22rem 0.65rem;
   pointer-events: none;
-  opacity: 0.52;
-  transform: translateY(3px);
+  opacity: 0.88;
+  transform: translateY(0);
   transition: opacity 0.32s ease, transform 0.35s ease;
 }
 
@@ -850,57 +852,63 @@ main.hub-screen[data-spent-count="6"] .cave-mote[data-mote-tier="2"] {
   transition: opacity 0.3s ease, max-height 0.3s ease, transform 0.3s ease;
 }
 
-.ancient-door.hub-door:not(:disabled):hover .ancient-door-subtitle,
-.ancient-door.hub-door:not(:disabled):focus-visible .ancient-door-subtitle {
-  opacity: 0.92;
+.ancient-door.hub-door:not(:disabled):not([aria-disabled="true"]):hover .ancient-door-subtitle,
+.ancient-door.hub-door:not(:disabled):not([aria-disabled="true"]):focus-visible .ancient-door-subtitle {
+  opacity: 0.95;
   max-height: 2.8rem;
   transform: translateY(0);
 }
 
 .ancient-door-status {
-  font-size: 0.58rem;
-  letter-spacing: 0.2em;
+  font-size: 0.64rem;
+  letter-spacing: 0.18em;
   text-transform: uppercase;
-  color: color-mix(in srgb, var(--door-accent) 78%, #ffffff);
-  opacity: 0;
-  transform: translateY(-2px);
+  color: color-mix(in srgb, var(--door-accent) 45%, #e6dec8);
+  opacity: 0.82;
+  transform: translateY(0);
   transition: opacity 0.28s ease, transform 0.28s ease;
 }
 
+.ancient-door.hub-door:focus-visible {
+  outline: 2px solid #f0e8d4;
+  outline-offset: 6px;
+  border-radius: 12px;
+}
+
 /* Hover & Keyboard Focus: physical elevation, glow intensification, title reveal */
-.ancient-door.hub-door:not(:disabled):hover,
-.ancient-door.hub-door:not(:disabled):focus-visible {
+.ancient-door.hub-door:not(:disabled):not([aria-disabled="true"]):hover,
+.ancient-door.hub-door:not(:disabled):not([aria-disabled="true"]):focus-visible {
   transform: rotateY(calc(var(--door-tilt) * 0.35)) translateY(-8px) scale(calc(var(--door-scale) * 1.04));
 }
 
-.ancient-door.hub-door:not(:disabled):hover .ancient-door-aura,
-.ancient-door.hub-door:not(:disabled):focus-visible .ancient-door-aura {
+.ancient-door.hub-door:not(:disabled):not([aria-disabled="true"]):hover .ancient-door-aura,
+.ancient-door.hub-door:not(:disabled):not([aria-disabled="true"]):focus-visible .ancient-door-aura {
   opacity: 1;
   transform: scale(1.12);
 }
 
-.ancient-door.hub-door:not(:disabled):hover .ancient-door-arch,
-.ancient-door.hub-door:not(:disabled):focus-visible .ancient-door-arch {
+.ancient-door.hub-door:not(:disabled):not([aria-disabled="true"]):hover .ancient-door-arch,
+.ancient-door.hub-door:not(:disabled):not([aria-disabled="true"]):focus-visible .ancient-door-arch {
   filter:
     drop-shadow(0 22px 32px rgba(0, 0, 0, 0.95))
     drop-shadow(0 0 22px color-mix(in srgb, var(--door-accent) 52%, transparent));
 }
 
-.ancient-door.hub-door:not(:disabled):hover .ancient-door-reflection,
-.ancient-door.hub-door:not(:disabled):focus-visible .ancient-door-reflection {
+.ancient-door.hub-door:not(:disabled):not([aria-disabled="true"]):hover .ancient-door-reflection,
+.ancient-door.hub-door:not(:disabled):not([aria-disabled="true"]):focus-visible .ancient-door-reflection {
   opacity: 1;
   transform: scale(1.2, 1.15);
 }
 
-.ancient-door.hub-door:not(:disabled):hover .ancient-door-plate,
-.ancient-door.hub-door:not(:disabled):focus-visible .ancient-door-plate {
+.ancient-door.hub-door:not(:disabled):not([aria-disabled="true"]):hover .ancient-door-plate,
+.ancient-door.hub-door:not(:disabled):not([aria-disabled="true"]):focus-visible .ancient-door-plate {
   opacity: 1;
   transform: translateY(0);
 }
 
-.ancient-door.hub-door:not(:disabled):hover .ancient-door-status,
-.ancient-door.hub-door:not(:disabled):focus-visible .ancient-door-status {
-  opacity: 0.92;
+.ancient-door.hub-door:not(:disabled):not([aria-disabled="true"]):hover .ancient-door-status,
+.ancient-door.hub-door:not(:disabled):not([aria-disabled="true"]):focus-visible .ancient-door-status {
+  opacity: 1;
   transform: translateY(0);
 }
 
@@ -1209,9 +1217,12 @@ main.hub-screen[data-spent-count="6"] .cave-mote[data-mote-tier="2"] {
    ========================================================================== */
 
 .ancient-door.hub-door.is-completed {
-  cursor: not-allowed;
-  opacity: 0.52;
-  filter: saturate(0.28) brightness(0.8);
+  cursor: default;
+}
+
+.ancient-door.hub-door.is-completed .ancient-door-arch {
+  opacity: 0.54;
+  filter: saturate(0.28) brightness(0.78);
 }
 
 .ancient-door.hub-door.is-completed .door-svg-glow,
@@ -1232,13 +1243,13 @@ main.hub-screen[data-spent-count="6"] .cave-mote[data-mote-tier="2"] {
 }
 
 .ancient-door.hub-door.is-completed .ancient-door-plate {
-  opacity: 0.7;
+  opacity: 0.92;
   transform: translateY(0);
 }
 
 .ancient-door.hub-door.is-completed .ancient-door-status {
-  opacity: 0.85;
-  color: rgba(242, 232, 206, 0.78);
+  opacity: 0.96;
+  color: var(--text, #e6dec8);
   letter-spacing: 0.16em;
 }
 
@@ -1314,9 +1325,9 @@ main.hub-screen[data-spent-count="6"] .cave-mote[data-mote-tier="2"] {
 }
 
 .cave-final-door.sealed-monolith:focus-visible {
-  outline: 2px solid rgba(248, 250, 252, 0.85);
+  outline: 2px solid #f0e8d4;
   outline-offset: 8px;
-  border-radius: 16px;
+  border-radius: 14px;
 }
 
 /* Very faint white/silver aura while sealed; intensifies dramatically on unlock */
@@ -1455,9 +1466,9 @@ main.hub-screen[data-spent-count="6"] .cave-mote[data-mote-tier="2"] {
 .final-monolith-hint {
   font-family: var(--font-narrative);
   font-style: italic;
-  font-size: 0.86rem;
+  font-size: 0.9rem;
   letter-spacing: 0.03em;
-  color: var(--text-secondary, #989288);
+  color: color-mix(in srgb, var(--text) 82%, transparent);
   text-shadow: 0 2px 10px rgba(0, 0, 0, 0.98);
 }
 

@@ -341,7 +341,7 @@ export function renderHub(
   const titleGroup = document.createElement("div");
   titleGroup.className = "cave-hub-title-group";
 
-  const kicker = document.createElement("span");
+  const kicker = document.createElement("h1");
   kicker.className = "cave-hub-kicker";
   kicker.textContent = "The Forgotten Cave";
 
@@ -443,6 +443,7 @@ export function renderHub(
       finalUnlocked,
       onEnterSetting,
       onEnterFinal,
+      onAnnounce: announceToScreenReader,
       onThemeChange: (theme, focusCoords) => {
         if (theme) {
           main.dataset.activeTheme = theme;
@@ -893,7 +894,14 @@ export function renderEnding(container, state, onPlayAgain) {
 
 export function renderUtilityBar(
   container,
-  { onNewGame, showStorageWarning, quickSpend = false, onToggleQuickSpend }
+  {
+    onNewGame,
+    showStorageWarning,
+    reducedMotion = false,
+    onToggleReducedMotion,
+    quickSpend = false,
+    onToggleQuickSpend
+  }
 ) {
   const host = container.querySelector("main > section") ?? container;
 
@@ -908,14 +916,27 @@ export function renderUtilityBar(
 
   const bar = document.createElement("div");
   bar.dataset.utilityBar = "true";
+  bar.setAttribute("role", "region");
+  bar.setAttribute("aria-label", "Game preferences and controls");
   bar.className = "pt-2 flex flex-wrap items-center justify-end gap-2 text-xs";
+
+  if (onToggleReducedMotion) {
+    const motionBtn = document.createElement("button");
+    motionBtn.type = "button";
+    motionBtn.dataset.reducedMotionToggle = "true";
+    motionBtn.setAttribute("aria-pressed", String(reducedMotion));
+    motionBtn.className = "px-3 py-1.5 rounded-sm border border-current/25 hover:border-current/70 opacity-80 hover:opacity-100 transition";
+    motionBtn.textContent = `Reduced motion: ${reducedMotion ? "On" : "Off"}`;
+    motionBtn.addEventListener("click", onToggleReducedMotion);
+    bar.append(motionBtn);
+  }
 
   if (onToggleQuickSpend) {
     const quickSpendBtn = document.createElement("button");
     quickSpendBtn.type = "button";
     quickSpendBtn.dataset.quickSpendToggle = "true";
     quickSpendBtn.setAttribute("aria-pressed", String(quickSpend));
-    quickSpendBtn.className = "px-3 py-1.5 rounded border border-current/25 hover:border-current/70 opacity-75 hover:opacity-100 transition";
+    quickSpendBtn.className = "px-3 py-1.5 rounded-sm border border-current/25 hover:border-current/70 opacity-80 hover:opacity-100 transition";
     quickSpendBtn.textContent = `Quick spend: ${quickSpend ? "On" : "Off"}`;
     quickSpendBtn.addEventListener("click", onToggleQuickSpend);
     bar.append(quickSpendBtn);
