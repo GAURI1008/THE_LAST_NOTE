@@ -1,9 +1,10 @@
 import { EFFECTS, HOLD_SPEND_MS, MAX_LOOPS, NOTE_MAX_CHARS } from "./config.js";
 import { ENDINGS, FINAL } from "./data/endings.js";
 import { attachHoldToSpend } from "./effects/holdToSpend.js";
+import { isDoorAudioEnabled, setDoorAudioEnabled, unlockDoorAudio } from "./effects/doorAudio.js";
 import { buildPolaroidCardContent } from "./effects/polaroidCards.js";
 import { appendStoryText } from "./effects/storyForgets.js";
-import { createHubDoors } from "./hub.js";
+import { attachCaveParallax, createCaveWorld, createHubDoors } from "./hub.js";
 import { createNoteEditor } from "./notes.js";
 
 let knownSpentIds = null;
@@ -222,31 +223,37 @@ export function renderTitle(
   { hasSave, reducedMotion, quickSpend = false, onStart, onToggleReducedMotion, onToggleQuickSpend }
 ) {
   container.replaceChildren();
-  const { main, card } = createLayout();
+
+  const main = document.createElement("main");
+  main.className = "hub-screen title-screen";
+  main.append(createCaveWorld());
+  attachCaveParallax(main);
+
+  const shell = document.createElement("section");
+  shell.className = "cave-title-shell";
 
   const header = document.createElement("header");
-  header.className = "text-xs uppercase tracking-widest opacity-65";
+  header.className = "cave-title-kicker";
   header.textContent = "Interactive Memory Fiction";
-  card.append(header);
+  shell.append(header);
 
   const title = document.createElement("h1");
-  title.className = "font-story text-4xl sm:text-5xl font-semibold tracking-tight";
+  title.className = "cave-title-heading";
   title.textContent = "Last Note";
-  card.append(title);
+  shell.append(title);
 
   const tagline = document.createElement("p");
-  tagline.className = "font-story text-lg leading-relaxed opacity-85";
+  tagline.className = "cave-title-tagline";
   tagline.textContent = "Every loop ends in an 80-character note. Some memories are the price of moving forward.";
-  card.append(tagline);
+  shell.append(tagline);
 
   const actions = document.createElement("div");
-  actions.className = "flex flex-wrap items-center gap-3 pt-2";
+  actions.className = "cave-title-actions";
 
   const startBtn = document.createElement("button");
   startBtn.type = "button";
   startBtn.dataset.titleStart = "true";
-  startBtn.className = "px-6 py-3 rounded-lg border border-current/45 hover:border-current/90 transition font-medium";
-  startBtn.style.borderColor = "var(--accent)";
+  startBtn.className = "cave-title-start";
   startBtn.textContent = hasSave ? "Continue" : "Start";
   startBtn.addEventListener("click", onStart);
 
@@ -254,7 +261,7 @@ export function renderTitle(
   motionBtn.type = "button";
   motionBtn.dataset.reducedMotionToggle = "true";
   motionBtn.setAttribute("aria-pressed", String(reducedMotion));
-  motionBtn.className = "px-4 py-3 rounded-lg border border-current/25 hover:border-current/70 text-sm opacity-80 hover:opacity-100 transition";
+  motionBtn.className = "cave-title-toggle";
   motionBtn.textContent = `Reduced motion: ${reducedMotion ? "On" : "Off"}`;
   motionBtn.addEventListener("click", onToggleReducedMotion);
 
@@ -262,14 +269,15 @@ export function renderTitle(
   quickSpendBtn.type = "button";
   quickSpendBtn.dataset.quickSpendToggle = "true";
   quickSpendBtn.setAttribute("aria-pressed", String(quickSpend));
-  quickSpendBtn.className = "px-4 py-3 rounded-lg border border-current/25 hover:border-current/70 text-sm opacity-80 hover:opacity-100 transition";
+  quickSpendBtn.className = "cave-title-toggle";
   quickSpendBtn.textContent = `Quick spend: ${quickSpend ? "On" : "Off"}`;
   if (onToggleQuickSpend) {
     quickSpendBtn.addEventListener("click", onToggleQuickSpend);
   }
 
   actions.append(startBtn, motionBtn, quickSpendBtn);
-  card.append(actions);
+  shell.append(actions);
+  main.append(shell);
   container.append(main);
 }
 
@@ -291,8 +299,18 @@ export function renderHub(
 ) {
   container.replaceChildren();
 
+  const isDebug = typeof window !== "undefined"
+    && new URLSearchParams(window.location.search).get("debug") === "1";
+
   const main = document.createElement("main");
-  main.className = "hub-screen";
+  main.className = [
+    "hub-screen",
+    finalUnlocked ? "is-final-unlocked" : "",
+    isDebug ? "has-debug" : ""
+  ].filter(Boolean).join(" ");
+
+  main.append(createCaveWorld());
+  attachCaveParallax(main);
 
   const shell = document.createElement("section");
   shell.className = "cave-hub-shell";
@@ -305,7 +323,7 @@ export function renderHub(
 
   const kicker = document.createElement("span");
   kicker.className = "cave-hub-kicker";
-  kicker.textContent = "The Hub · Memory Cavern";
+  kicker.textContent = "The Forgotten Cave";
 
   const intro = document.createElement("p");
   intro.className = "cave-hub-intro";
@@ -336,8 +354,24 @@ export function renderHub(
   progressText.textContent = `${state.completed.length} / ${settings.length} restored`;
   progressPill.append(dots, progressText);
 
+  const soundBtn = document.createElement("button");
+  soundBtn.type = "button";
+  soundBtn.className = "cave-sound-toggle";
+  soundBtn.dataset.soundToggle = "true";
+  const syncSoundLabel = enabled => {
+    soundBtn.setAttribute("aria-pressed", String(enabled));
+    soundBtn.textContent = enabled ? "Sound: On" : "Sound: Off";
+  };
+  syncSoundLabel(isDoorAudioEnabled());
+  soundBtn.addEventListener("click", () => {
+    const next = setDoorAudioEnabled(!isDoorAudioEnabled());
+    syncSoundLabel(next);
+  });
+
   const loopLabel = createLoopCounterLabel(state.loop);
-  meta.append(progressPill, loopLabel);
+  meta.append(soundBtn, progressPill, loopLabel);
+
+  main.addEventListener("pointerdown", unlockDoorAudio, { once: true });
 
   header.append(titleGroup, meta);
   shell.append(header);
@@ -348,7 +382,14 @@ export function renderHub(
       completedIds: state.completed,
       finalUnlocked,
       onEnterSetting,
-      onEnterFinal
+      onEnterFinal,
+      onThemeChange: theme => {
+        if (theme) {
+          main.dataset.activeTheme = theme;
+        } else {
+          delete main.dataset.activeTheme;
+        }
+      }
     })
   );
 

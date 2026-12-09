@@ -1,3 +1,5 @@
+import { startDoorAmbience, stopDoorAmbience } from "./effects/doorAudio.js";
+
 const SVG_NS = "http://www.w3.org/2000/svg";
 
 const THEME_ACCENTS = {
@@ -8,102 +10,34 @@ const THEME_ACCENTS = {
 };
 
 const MOTE_SEEDS = [
-  { x: "12%", y: "74%", size: "3px", dur: "10s", delay: "-2s", dx: "14px" },
-  { x: "24%", y: "58%", size: "2.5px", dur: "12s", delay: "-5s", dx: "-10px" },
-  { x: "37%", y: "80%", size: "3px", dur: "9s", delay: "-1s", dx: "12px" },
-  { x: "50%", y: "66%", size: "3.5px", dur: "11s", delay: "-4s", dx: "-8px" },
-  { x: "63%", y: "76%", size: "2.5px", dur: "10.5s", delay: "-7s", dx: "10px" },
-  { x: "76%", y: "60%", size: "3px", dur: "13s", delay: "-3s", dx: "-14px" },
-  { x: "88%", y: "72%", size: "2.5px", dur: "9.5s", delay: "-6s", dx: "8px" },
-  { x: "44%", y: "42%", size: "2px", dur: "14s", delay: "-8s", dx: "6px" },
-  { x: "58%", y: "38%", size: "2px", dur: "12.5s", delay: "-2.5s", dx: "-9px" }
+  { x: "9%", y: "76%", size: "2.5px", dur: "11s", delay: "-2s", dx: "16px" },
+  { x: "18%", y: "52%", size: "2px", dur: "13s", delay: "-5s", dx: "-12px" },
+  { x: "27%", y: "68%", size: "3px", dur: "10s", delay: "-1s", dx: "14px" },
+  { x: "38%", y: "82%", size: "2.5px", dur: "12s", delay: "-4s", dx: "-10px" },
+  { x: "48%", y: "60%", size: "3px", dur: "11.5s", delay: "-7s", dx: "12px" },
+  { x: "57%", y: "74%", size: "2.5px", dur: "10.5s", delay: "-3s", dx: "-14px" },
+  { x: "68%", y: "55%", size: "2px", dur: "14s", delay: "-6s", dx: "10px" },
+  { x: "78%", y: "78%", size: "3px", dur: "9.5s", delay: "-8s", dx: "-12px" },
+  { x: "89%", y: "64%", size: "2.5px", dur: "12.5s", delay: "-2.5s", dx: "8px" },
+  { x: "42%", y: "34%", size: "2px", dur: "15s", delay: "-9s", dx: "7px" },
+  { x: "61%", y: "32%", size: "2px", dur: "13.5s", delay: "-4.5s", dx: "-9px" }
 ];
 
-function createSvgElement(tag, attrs = {}) {
-  const el = document.createElementNS(SVG_NS, tag);
-  for (const [key, value] of Object.entries(attrs)) {
-    el.setAttribute(key, String(value));
-  }
-  return el;
+function isMotionReduced() {
+  return (
+    document.body?.dataset?.reducedMotion === "true"
+    || (typeof window !== "undefined"
+      && typeof window.matchMedia === "function"
+      && window.matchMedia("(prefers-reduced-motion: reduce)").matches)
+  );
 }
 
-function createCaveBackdrop() {
-  const backdrop = document.createElement("div");
-  backdrop.className = "cave-backdrop";
-  backdrop.setAttribute("aria-hidden", "true");
-
-  // Far cavern vault silhouette
-  const farSvg = createSvgElement("svg", {
-    class: "cave-svg-layer cave-svg-far",
-    viewBox: "0 0 1200 520",
-    preserveAspectRatio: "none"
-  });
-  farSvg.append(
-    createSvgElement("path", {
-      d: "M0,0 L1200,0 L1200,140 Q1060,95 940,125 Q800,72 600,90 Q410,70 265,120 Q130,90 0,145 Z",
-      fill: "rgba(18, 17, 29, 0.72)"
-    }),
-    createSvgElement("path", {
-      d: "M0,440 Q210,398 420,422 Q600,388 790,420 Q995,394 1200,435 L1200,520 L0,520 Z",
-      fill: "rgba(7, 7, 13, 0.85)"
-    })
-  );
-
-  // Mid cavern rock ridges and side walls
-  const midSvg = createSvgElement("svg", {
-    class: "cave-svg-layer cave-svg-mid",
-    viewBox: "0 0 1200 520",
-    preserveAspectRatio: "none"
-  });
-  midSvg.append(
-    createSvgElement("path", {
-      d: "M0,0 L135,0 L118,88 L88,168 L110,275 L76,385 L122,462 L0,520 Z",
-      fill: "rgba(11, 11, 19, 0.86)"
-    }),
-    createSvgElement("path", {
-      d: "M1200,0 L1065,0 L1086,92 L1112,175 L1088,280 L1122,388 L1076,464 L1200,520 Z",
-      fill: "rgba(11, 11, 19, 0.86)"
-    }),
-    // Subtle vaulted arch ribs behind the doors
-    createSvgElement("path", {
-      d: "M170,455 Q600,65 1030,455",
-      fill: "none",
-      stroke: "rgba(255, 255, 255, 0.04)",
-      "stroke-width": "2"
-    }),
-    createSvgElement("path", {
-      d: "M295,460 Q600,125 905,460",
-      fill: "none",
-      stroke: "rgba(255, 255, 255, 0.035)",
-      "stroke-width": "1.5"
-    })
-  );
-
-  // Foreground hanging stalactites and cave mouth frame
-  const foreSvg = createSvgElement("svg", {
-    class: "cave-svg-layer cave-svg-fore",
-    viewBox: "0 0 1200 520",
-    preserveAspectRatio: "none"
-  });
-  foreSvg.append(
-    createSvgElement("path", {
-      d: [
-        "M0,0 L1200,0 L1200,62",
-        "L1142,44 L1116,96 L1085,48 L1030,68 L992,112 L960,52",
-        "L890,34 L852,74 L818,30 L740,42 L706,68 L674,26",
-        "L600,38 L538,24 L506,72 L470,36 L390,46 L354,92 L322,42",
-        "L242,58 L206,108 L172,54 L108,42 L76,88 L46,48 L0,68 Z"
-      ].join(" "),
-      fill: "#06060b"
-    }),
-    createSvgElement("path", {
-      d: "M0,482 Q165,456 320,478 Q600,462 880,478 Q1035,456 1200,482 L1200,520 L0,520 Z",
-      fill: "rgba(5, 5, 9, 0.92)"
-    })
-  );
-
-  backdrop.append(farSvg, midSvg, foreSvg);
-  return backdrop;
+function svgEl(tag, attrs = {}) {
+  const node = document.createElementNS(SVG_NS, tag);
+  for (const [key, value] of Object.entries(attrs)) {
+    node.setAttribute(key, String(value));
+  }
+  return node;
 }
 
 function createCaveMotes() {
@@ -126,33 +60,691 @@ function createCaveMotes() {
   return container;
 }
 
-function isMotionReduced() {
-  return (
-    document.body?.dataset?.reducedMotion === "true"
-    || (typeof window !== "undefined"
-      && typeof window.matchMedia === "function"
-      && window.matchMedia("(prefers-reduced-motion: reduce)").matches)
+function createForegroundParallaxLayer() {
+  const svg = svgEl("svg", {
+    class: "cave-world-fore",
+    viewBox: "0 0 1600 900",
+    preserveAspectRatio: "none"
+  });
+
+  const defs = svgEl("defs");
+  const grad = svgEl("linearGradient", { id: "cave-fore-rock", x1: "0%", y1: "0%", x2: "0%", y2: "100%" });
+  grad.append(
+    svgEl("stop", { offset: "0%", "stop-color": "#030307", "stop-opacity": "0.94" }),
+    svgEl("stop", { offset: "100%", "stop-color": "#05060c", "stop-opacity": "0.78" })
   );
+  defs.append(grad);
+
+  const upperLeftRock = svgEl("path", {
+    d: "M0,0 L460,0 Q340,28 245,62 Q170,90 120,168 Q75,245 62,380 Q44,540 78,720 L110,900 L0,900 Z",
+    fill: "url(#cave-fore-rock)"
+  });
+
+  const upperRightRock = svgEl("path", {
+    d: "M1600,0 L1140,0 Q1260,28 1355,62 Q1430,90 1480,168 Q1525,245 1538,380 Q1556,540 1522,720 L1490,900 L1600,900 Z",
+    fill: "url(#cave-fore-rock)"
+  });
+
+  svg.append(defs, upperLeftRock, upperRightRock);
+  return svg;
 }
 
-function attachStageParallax(stage) {
-  stage.addEventListener("pointermove", event => {
+/**
+ * Builds the full-screen first-person cave backdrop layers:
+ * high-resolution textured cavern artwork, reactive atmospheric lighting,
+ * dual volumetric ground-fog layers, foreground rock parallax framing,
+ * and floating dust/spore particles.
+ */
+export function createCaveWorld() {
+  const world = document.createElement("div");
+  world.className = "cave-world";
+  world.setAttribute("aria-hidden", "true");
+
+  const bg = document.createElement("div");
+  bg.className = "cave-world-bg";
+
+  const glow = document.createElement("div");
+  glow.className = "cave-world-glow";
+
+  const fogBack = document.createElement("div");
+  fogBack.className = "cave-world-fog cave-world-fog--back";
+
+  const fogFront = document.createElement("div");
+  fogFront.className = "cave-world-fog cave-world-fog--front";
+
+  world.append(bg, glow, fogBack, createForegroundParallaxLayer(), fogFront, createCaveMotes());
+  return world;
+}
+
+/**
+ * Attaches gentle first-person camera parallax directly to the Hub <main> element
+ * so listeners are automatically garbage-collected when leaving the Hub.
+ */
+export function attachCaveParallax(hubMain) {
+  hubMain.addEventListener("pointermove", event => {
     if (event.pointerType === "touch" || isMotionReduced()) return;
-    const rect = stage.getBoundingClientRect();
+    const rect = hubMain.getBoundingClientRect();
     if (!rect.width || !rect.height) return;
     const normX = (event.clientX - rect.left) / rect.width - 0.5;
     const normY = (event.clientY - rect.top) / rect.height - 0.5;
-    stage.style.setProperty("--px", `${(normX * -14).toFixed(2)}px`);
-    stage.style.setProperty("--py", `${(normY * -8).toFixed(2)}px`);
+    hubMain.style.setProperty("--px", `${(normX * -18).toFixed(2)}px`);
+    hubMain.style.setProperty("--py", `${(normY * -10).toFixed(2)}px`);
   });
 
-  stage.addEventListener("pointerleave", () => {
-    stage.style.setProperty("--px", "0px");
-    stage.style.setProperty("--py", "0px");
+  hubMain.addEventListener("pointerleave", () => {
+    hubMain.style.setProperty("--px", "0px");
+    hubMain.style.setProperty("--py", "0px");
   });
 }
 
+/* ==========================================================================
+   Bespoke Architectural SVG Doorways (One Unique World per Door)
+   ========================================================================== */
+
+/**
+ * DOOR 01: THE SHIP
+ * Weathered steel watertight bulkhead entrance with rivets, rust & water stains,
+ * barred porthole, central wheel latch, and cold deep-ocean blue light leaking
+ * through the frame edges.
+ */
+function buildShipDoorArtwork() {
+  const svg = svgEl("svg", {
+    class: "door-art door-art--ship",
+    viewBox: "0 0 200 300",
+    preserveAspectRatio: "xMidYMax meet",
+    "aria-hidden": "true"
+  });
+
+  const defs = svgEl("defs");
+
+  const steelGrad = svgEl("linearGradient", { id: "ship-steel", x1: "0%", y1: "0%", x2: "100%", y2: "100%" });
+  steelGrad.append(
+    svgEl("stop", { offset: "0%", "stop-color": "#1a2936" }),
+    svgEl("stop", { offset: "45%", "stop-color": "#101b26" }),
+    svgEl("stop", { offset: "100%", "stop-color": "#091018" })
+  );
+
+  const blueLeak = svgEl("radialGradient", { id: "ship-blue-leak", cx: "50%", cy: "38%", r: "62%" });
+  blueLeak.append(
+    svgEl("stop", { offset: "0%", "stop-color": "#7dd3fc", "stop-opacity": "0.95" }),
+    svgEl("stop", { offset: "45%", "stop-color": "#0284c7", "stop-opacity": "0.65" }),
+    svgEl("stop", { offset: "100%", "stop-color": "#082f49", "stop-opacity": "0.05" })
+  );
+
+  const rustGrad = svgEl("linearGradient", { id: "ship-rust", x1: "0%", y1: "0%", x2: "0%", y2: "100%" });
+  rustGrad.append(
+    svgEl("stop", { offset: "0%", "stop-color": "#7c2d12", "stop-opacity": "0.52" }),
+    svgEl("stop", { offset: "65%", "stop-color": "#451a03", "stop-opacity": "0.28" }),
+    svgEl("stop", { offset: "100%", "stop-color": "#1c1917", "stop-opacity": "0" })
+  );
+
+  defs.append(steelGrad, blueLeak, rustGrad);
+  svg.append(defs);
+
+  // Carved stone recess behind the bulkhead
+  svg.append(
+    svgEl("path", {
+      d: "M10,298 L10,66 Q10,12 100,12 Q190,12 190,66 L190,298 Z",
+      fill: "#050a10",
+      stroke: "#1c2d3d",
+      "stroke-width": "3"
+    })
+  );
+
+  // Cold blue light leaking around the steel bulkhead edges
+  svg.append(
+    svgEl("rect", {
+      class: "door-svg-glow",
+      x: "23",
+      y: "26",
+      width: "154",
+      height: "266",
+      rx: "28",
+      fill: "url(#ship-blue-leak)"
+    })
+  );
+
+  // Movable heavy steel hatch body (subtly shifts with metallic movement)
+  const hatch = svgEl("g", { class: "door-ship-hatch" });
+
+  // Outer watertight frame
+  hatch.append(
+    svgEl("rect", {
+      x: "28",
+      y: "31",
+      width: "144",
+      height: "260",
+      rx: "24",
+      fill: "url(#ship-steel)",
+      stroke: "#38bdf8",
+      "stroke-opacity": "0.35",
+      "stroke-width": "2"
+    }),
+    // Inner recessed steel plate
+    svgEl("rect", {
+      x: "40",
+      y: "44",
+      width: "120",
+      height: "234",
+      rx: "16",
+      fill: "#0d1722",
+      stroke: "#263b4d",
+      "stroke-width": "2"
+    })
+  );
+
+  // Rust patches & vertical water stains
+  hatch.append(
+    svgEl("path", { d: "M42,48 Q64,62 56,120 Q48,142 42,158 Z", fill: "url(#ship-rust)" }),
+    svgEl("path", { d: "M158,136 Q138,162 146,232 Q152,256 158,274 Z", fill: "url(#ship-rust)" }),
+    svgEl("rect", { x: "66", y: "126", width: "4", height: "98", rx: "2", fill: "#0c4a6e", opacity: "0.38" }),
+    svgEl("rect", { x: "128", y: "146", width: "3", height: "86", rx: "1.5", fill: "#0c4a6e", opacity: "0.32" }),
+    svgEl("rect", { x: "98", y: "184", width: "3", height: "76", rx: "1.5", fill: "#7c2d12", opacity: "0.28" })
+  );
+
+  // Glowing ocean-blue porthole with crossed iron grille
+  hatch.append(
+    svgEl("circle", { cx: "100", cy: "104", r: "31", fill: "#1b2b38", stroke: "#3b5266", "stroke-width": "3" }),
+    svgEl("circle", { class: "door-svg-glow", cx: "100", cy: "104", r: "24", fill: "url(#ship-blue-leak)" }),
+    svgEl("line", { x1: "76", y1: "104", x2: "124", y2: "104", stroke: "#0b1520", "stroke-width": "3.5" }),
+    svgEl("line", { x1: "100", y1: "80", x2: "100", y2: "128", stroke: "#0b1520", "stroke-width": "3.5" }),
+    svgEl("circle", { cx: "100", cy: "104", r: "24", fill: "none", stroke: "#7dd3fc", "stroke-opacity": "0.55", "stroke-width": "1.5" })
+  );
+
+  // Watertight bulkhead wheel latch
+  hatch.append(
+    svgEl("circle", { cx: "100", cy: "194", r: "20", fill: "none", stroke: "#475d70", "stroke-width": "3.5" }),
+    svgEl("circle", { cx: "100", cy: "194", r: "6", fill: "#283a4a", stroke: "#647e94", "stroke-width": "1.5" }),
+    svgEl("line", { x1: "100", y1: "174", x2: "100", y2: "214", stroke: "#475d70", "stroke-width": "2.5" }),
+    svgEl("line", { x1: "80", y1: "194", x2: "120", y2: "194", stroke: "#475d70", "stroke-width": "2.5" }),
+    // Heavy side dogging latches
+    svgEl("rect", { x: "30", y: "110", width: "12", height: "26", rx: "3", fill: "#2a3e4f", stroke: "#091018" }),
+    svgEl("rect", { x: "30", y: "210", width: "12", height: "26", rx: "3", fill: "#2a3e4f", stroke: "#091018" }),
+    svgEl("rect", { x: "158", y: "156", width: "13", height: "34", rx: "3", fill: "#324a5e", stroke: "#091018" })
+  );
+
+  // Corroded rivets along the steel perimeter
+  const rivets = [
+    [35, 58], [35, 92], [35, 152], [35, 190], [35, 256],
+    [165, 58], [165, 92], [165, 134], [165, 210], [165, 256],
+    [62, 37], [100, 36], [138, 37]
+  ];
+  for (const [cx, cy] of rivets) {
+    hatch.append(svgEl("circle", { cx, cy, r: "2.3", fill: "#5a748a", opacity: "0.72" }));
+  }
+
+  // Raised watertight coaming threshold
+  hatch.append(
+    svgEl("rect", { x: "20", y: "285", width: "160", height: "13", rx: "3", fill: "#16232e", stroke: "#38bdf8", "stroke-opacity": "0.28" })
+  );
+
+  svg.append(hatch);
+  return svg;
+}
+
+/**
+ * DOOR 02: THE HOSPITAL
+ * Worn institutional double swinging doors with overhead fluorescent transom,
+ * wired-glass vision panes, scuffed push plates, and eerie pale green-white glow.
+ */
+function buildHospitalDoorArtwork() {
+  const svg = svgEl("svg", {
+    class: "door-art door-art--hospital",
+    viewBox: "0 0 200 300",
+    preserveAspectRatio: "xMidYMax meet",
+    "aria-hidden": "true"
+  });
+
+  const defs = svgEl("defs");
+
+  const hospGlow = svgEl("radialGradient", { id: "hosp-green-glow", cx: "50%", cy: "30%", r: "68%" });
+  hospGlow.append(
+    svgEl("stop", { offset: "0%", "stop-color": "#ecfdf5", "stop-opacity": "0.95" }),
+    svgEl("stop", { offset: "45%", "stop-color": "#6ee7b7", "stop-opacity": "0.6" }),
+    svgEl("stop", { offset: "100%", "stop-color": "#064e3b", "stop-opacity": "0.08" })
+  );
+
+  const doorPanel = svgEl("linearGradient", { id: "hosp-panel", x1: "0%", y1: "0%", x2: "0%", y2: "100%" });
+  doorPanel.append(
+    svgEl("stop", { offset: "0%", "stop-color": "#1c2b26" }),
+    svgEl("stop", { offset: "60%", "stop-color": "#121d1a" }),
+    svgEl("stop", { offset: "100%", "stop-color": "#0a110f" })
+  );
+
+  defs.append(hospGlow, doorPanel);
+  svg.append(defs);
+
+  // Worn tiled institutional stone surround
+  svg.append(
+    svgEl("rect", {
+      x: "12",
+      y: "14",
+      width: "176",
+      height: "284",
+      rx: "6",
+      fill: "#09100e",
+      stroke: "#263b34",
+      "stroke-width": "3"
+    })
+  );
+
+  // Subtle tile crack lines on surround
+  svg.append(
+    svgEl("path", { d: "M14,68 L26,74 L20,86", fill: "none", stroke: "#344e45", "stroke-width": "1", opacity: "0.7" }),
+    svgEl("path", { d: "M186,192 L176,204 L182,216", fill: "none", stroke: "#344e45", "stroke-width": "1", opacity: "0.65" })
+  );
+
+  // Overhead flickering transom window
+  svg.append(
+    svgEl("rect", { x: "26", y: "26", width: "148", height: "34", rx: "2", fill: "#0c1814", stroke: "#3c5e52", "stroke-width": "2" }),
+    svgEl("rect", { class: "door-svg-glow door-hospital-flicker", x: "30", y: "30", width: "140", height: "26", fill: "url(#hosp-green-glow)" }),
+    // Slightly crooked fluorescent tube inside transom
+    svgEl("line", {
+      class: "door-hospital-flicker",
+      x1: "44",
+      y1: "42",
+      x2: "156",
+      y2: "45",
+      stroke: "#ecfdf5",
+      "stroke-width": "3.5",
+      "stroke-linecap": "round"
+    })
+  );
+
+  // Pale green light leaking behind the double doors
+  svg.append(
+    svgEl("rect", {
+      class: "door-svg-glow door-hospital-flicker",
+      x: "26",
+      y: "68",
+      width: "148",
+      height: "224",
+      fill: "url(#hosp-green-glow)",
+      opacity: "0.65"
+    })
+  );
+
+  // Left & Right double swinging hospital doors (with narrow glowing center seam)
+  const leftDoor = svgEl("g");
+  leftDoor.append(
+    svgEl("rect", { x: "28", y: "70", width: "70", height: "220", fill: "url(#hosp-panel)", stroke: "#2b423a", "stroke-width": "1.5" }),
+    // Wired-glass observation window
+    svgEl("rect", { class: "door-svg-glow door-hospital-flicker", x: "42", y: "88", width: "42", height: "72", rx: "3", fill: "url(#hosp-green-glow)" }),
+    // Wire mesh inside glass
+    svgEl("path", {
+      d: "M42,106 L84,106 M42,124 L84,124 M42,142 L84,142 M56,88 L56,160 M70,88 L70,160",
+      stroke: "#11241e",
+      "stroke-width": "0.9",
+      opacity: "0.65"
+    }),
+    svgEl("rect", { x: "42", y: "88", width: "42", height: "72", rx: "3", fill: "none", stroke: "#587d70", "stroke-width": "1.5" }),
+    // Tarnished metal push plate
+    svgEl("rect", { x: "78", y: "182", width: "12", height: "42", rx: "2", fill: "#385249", opacity: "0.85" }),
+    // Scuffed lower kick plate
+    svgEl("rect", { x: "30", y: "252", width: "66", height: "36", fill: "#1b2924", opacity: "0.85" })
+  );
+
+  const rightDoor = svgEl("g");
+  rightDoor.append(
+    svgEl("rect", { x: "102", y: "70", width: "70", height: "220", fill: "url(#hosp-panel)", stroke: "#2b423a", "stroke-width": "1.5" }),
+    svgEl("rect", { class: "door-svg-glow door-hospital-flicker", x: "116", y: "88", width: "42", height: "72", rx: "3", fill: "url(#hosp-green-glow)" }),
+    svgEl("path", {
+      d: "M116,106 L158,106 M116,124 L158,124 M116,142 L158,142 M130,88 L130,160 M144,88 L144,160",
+      stroke: "#11241e",
+      "stroke-width": "0.9",
+      opacity: "0.65"
+    }),
+    svgEl("rect", { x: "116", y: "88", width: "42", height: "72", rx: "3", fill: "none", stroke: "#587d70", "stroke-width": "1.5" }),
+    svgEl("rect", { x: "110", y: "182", width: "12", height: "42", rx: "2", fill: "#385249", opacity: "0.85" }),
+    svgEl("rect", { x: "104", y: "252", width: "66", height: "36", fill: "#1b2924", opacity: "0.85" })
+  );
+
+  // Bright pale green center gap between swinging doors
+  const seam = svgEl("rect", {
+    class: "door-svg-glow door-hospital-flicker",
+    x: "98.5",
+    y: "70",
+    width: "3",
+    height: "220",
+    fill: "#d1fae5"
+  });
+
+  // Threshold sill
+  const sill = svgEl("rect", { x: "18", y: "288", width: "164", height: "10", rx: "2", fill: "#16241f", stroke: "#6ee7b7", "stroke-opacity": "0.25" });
+
+  svg.append(leftDoor, rightDoor, seam, sill);
+  return svg;
+}
+
+/**
+ * DOOR 03: THE LIBRARY
+ * Ancient arched oak wooden double doorway with carved gothic stone lintel,
+ * intricate engraved symbols, brass ring knockers, and warm antique gold
+ * light escaping from within.
+ */
+function buildLibraryDoorArtwork() {
+  const svg = svgEl("svg", {
+    class: "door-art door-art--library",
+    viewBox: "0 0 200 300",
+    preserveAspectRatio: "xMidYMax meet",
+    "aria-hidden": "true"
+  });
+
+  const defs = svgEl("defs");
+
+  const goldGlow = svgEl("radialGradient", { id: "lib-gold-glow", cx: "50%", cy: "45%", r: "62%" });
+  goldGlow.append(
+    svgEl("stop", { offset: "0%", "stop-color": "#fef3c7", "stop-opacity": "0.98" }),
+    svgEl("stop", { offset: "42%", "stop-color": "#f59e0b", "stop-opacity": "0.72" }),
+    svgEl("stop", { offset: "100%", "stop-color": "#451a03", "stop-opacity": "0.08" })
+  );
+
+  const woodGrad = svgEl("linearGradient", { id: "lib-wood", x1: "0%", y1: "0%", x2: "100%", y2: "100%" });
+  woodGrad.append(
+    svgEl("stop", { offset: "0%", "stop-color": "#2c1d12" }),
+    svgEl("stop", { offset: "50%", "stop-color": "#1d120a" }),
+    svgEl("stop", { offset: "100%", "stop-color": "#110a05" })
+  );
+
+  defs.append(goldGlow, woodGrad);
+  svg.append(defs);
+
+  // Carved pointed-arch stone surround
+  svg.append(
+    svgEl("path", {
+      d: "M12,298 L12,118 Q12,34 100,10 Q188,34 188,118 L188,298 Z",
+      fill: "#120c07",
+      stroke: "#5c3d1e",
+      "stroke-width": "3"
+    })
+  );
+
+  // Warm golden glow escaping from behind the arched wooden doors
+  svg.append(
+    svgEl("path", {
+      class: "door-svg-glow",
+      d: "M24,292 L24,120 Q24,46 100,24 Q176,46 176,120 L176,292 Z",
+      fill: "url(#lib-gold-glow)"
+    })
+  );
+
+  // Left & right arched wooden leaves with slight central parting
+  svg.append(
+    svgEl("path", {
+      d: "M28,290 L28,120 Q28,54 97,32 L97,290 Z",
+      fill: "url(#lib-wood)",
+      stroke: "#784d22",
+      "stroke-width": "1.6"
+    }),
+    svgEl("path", {
+      d: "M103,290 L103,32 Q172,54 172,120 L172,290 Z",
+      fill: "url(#lib-wood)",
+      stroke: "#784d22",
+      "stroke-width": "1.6"
+    })
+  );
+
+  // Bright warm golden light seam between the wooden doors
+  svg.append(
+    svgEl("rect", {
+      class: "door-svg-glow",
+      x: "97.5",
+      y: "32",
+      width: "5",
+      height: "258",
+      fill: "#fde68a"
+    })
+  );
+
+  // Intricate engraved occult/archival symbols glowing softly in antique gold
+  const engravings = svgEl("g", {
+    class: "door-library-runes",
+    fill: "none",
+    stroke: "#f5b942",
+    "stroke-width": "1.35",
+    "stroke-linecap": "round"
+  });
+
+  // Left panel carved diamond + celestial arc + book glyph
+  engravings.append(
+    svgEl("path", { d: "M42,130 L64,92 L84,130 L64,168 Z" }),
+    svgEl("circle", { cx: "64", cy: "130", r: "11" }),
+    svgEl("path", { d: "M48,208 L80,208 L80,266 L48,266 Z" }),
+    svgEl("path", { d: "M64,216 L64,258 M54,228 L74,228 M54,246 L74,246" })
+  );
+
+  // Right panel mirrored carvings
+  engravings.append(
+    svgEl("path", { d: "M116,130 L136,92 L158,130 L136,168 Z" }),
+    svgEl("circle", { cx: "136", cy: "130", r: "11" }),
+    svgEl("path", { d: "M120,208 L152,208 L152,266 L120,266 Z" }),
+    svgEl("path", { d: "M136,216 L136,258 M126,228 L146,228 M126,246 L146,246" })
+  );
+
+  // Arch apex carved sun/eye emblem
+  engravings.append(
+    svgEl("path", { d: "M84,56 Q100,42 116,56 Q100,70 84,56 Z" }),
+    svgEl("circle", { cx: "100", cy: "56", r: "3.5", fill: "#fde68a" })
+  );
+
+  svg.append(engravings);
+
+  // Antique brass ring knockers
+  svg.append(
+    svgEl("circle", { cx: "82", cy: "184", r: "7.5", fill: "none", stroke: "#d99b2e", "stroke-width": "2.4" }),
+    svgEl("circle", { cx: "118", cy: "184", r: "7.5", fill: "none", stroke: "#d99b2e", "stroke-width": "2.4" }),
+    svgEl("circle", { cx: "82", cy: "177", r: "2.5", fill: "#f5b942" }),
+    svgEl("circle", { cx: "118", cy: "177", r: "2.5", fill: "#f5b942" })
+  );
+
+  // Worn stone threshold step
+  svg.append(
+    svgEl("rect", { x: "16", y: "287", width: "168", height: "11", rx: "3", fill: "#21150b", stroke: "#f5b942", "stroke-opacity": "0.3" })
+  );
+
+  svg.append(svgEl("path", { d: "M92,14 L100,24 L108,14", fill: "none", stroke: "#f5b942", "stroke-width": "1.6", opacity: "0.7" }));
+  return svg;
+}
+
+/**
+ * DOOR 04: THE TRAIN
+ * Old railway carriage vestibule entrance with corrugated gangway ribs,
+ * destination transom, arched frosted glass carriage window, surreal purple
+ * and lavender dusk light, and a faint moving shadow silhouette behind the glass.
+ */
+function buildTrainDoorArtwork() {
+  const svg = svgEl("svg", {
+    class: "door-art door-art--train",
+    viewBox: "0 0 200 300",
+    preserveAspectRatio: "xMidYMax meet",
+    "aria-hidden": "true"
+  });
+
+  const defs = svgEl("defs");
+
+  const duskGlow = svgEl("radialGradient", { id: "train-dusk-glow", cx: "50%", cy: "36%", r: "65%" });
+  duskGlow.append(
+    svgEl("stop", { offset: "0%", "stop-color": "#f3e8ff", "stop-opacity": "0.95" }),
+    svgEl("stop", { offset: "45%", "stop-color": "#a855f7", "stop-opacity": "0.72" }),
+    svgEl("stop", { offset: "100%", "stop-color": "#2e1065", "stop-opacity": "0.1" })
+  );
+
+  const carriageMetal = svgEl("linearGradient", { id: "train-metal", x1: "0%", y1: "0%", x2: "100%", y2: "100%" });
+  carriageMetal.append(
+    svgEl("stop", { offset: "0%", "stop-color": "#221a30" }),
+    svgEl("stop", { offset: "55%", "stop-color": "#140f1f" }),
+    svgEl("stop", { offset: "100%", "stop-color": "#0b0812" })
+  );
+
+  const windowClip = svgEl("clipPath", { id: "train-window-clip" });
+  windowClip.append(
+    svgEl("path", { d: "M58,176 L58,104 Q58,76 100,76 Q142,76 142,104 L142,176 Z" })
+  );
+
+  defs.append(duskGlow, carriageMetal, windowClip);
+  svg.append(defs);
+
+  // Corrugated accordion gangway bellows framing the carriage entrance
+  svg.append(
+    svgEl("path", {
+      d: "M12,298 L12,48 Q12,14 100,14 Q188,14 188,48 L188,298 Z",
+      fill: "#0b0813",
+      stroke: "#3b2859",
+      "stroke-width": "3"
+    })
+  );
+
+  for (let y = 52; y <= 268; y += 22) {
+    svg.append(
+      svgEl("line", { x1: "14", y1: y, x2: "30", y2: y + 6, stroke: "#2a1d42", "stroke-width": "2" }),
+      svgEl("line", { x1: "186", y1: y, x2: "170", y2: y + 6, stroke: "#2a1d42", "stroke-width": "2" })
+    );
+  }
+
+  // Purple-lavender dusk light leaking around the carriage door
+  svg.append(
+    svgEl("rect", {
+      class: "door-svg-glow",
+      x: "30",
+      y: "34",
+      width: "140",
+      height: "256",
+      rx: "14",
+      fill: "url(#train-dusk-glow)",
+      opacity: "0.7"
+    })
+  );
+
+  // Main carriage vestibule door body
+  svg.append(
+    svgEl("rect", {
+      x: "35",
+      y: "39",
+      width: "130",
+      height: "250",
+      rx: "10",
+      fill: "url(#train-metal)",
+      stroke: "#c084fc",
+      "stroke-opacity": "0.35",
+      "stroke-width": "1.8"
+    })
+  );
+
+  // Vintage destination-board transom at top of carriage
+  svg.append(
+    svgEl("rect", { x: "52", y: "47", width: "96", height: "16", rx: "3", fill: "#0e0918", stroke: "#6d4c9c", "stroke-width": "1.2" }),
+    svgEl("line", { x1: "64", y1: "55", x2: "136", y2: "55", stroke: "#d8b4fe", "stroke-width": "1.5", "stroke-dasharray": "8 5", opacity: "0.7" })
+  );
+
+  // Arched carriage window with surreal lavender light + moving shadow silhouette behind glass
+  svg.append(
+    svgEl("path", {
+      class: "door-svg-glow",
+      d: "M58,176 L58,104 Q58,76 100,76 Q142,76 142,104 L142,176 Z",
+      fill: "url(#train-dusk-glow)"
+    })
+  );
+
+  const shadowGroup = svgEl("g", { "clip-path": "url(#train-window-clip)" });
+  // Distant perspective rail horizon lines inside the surreal window
+  shadowGroup.append(
+    svgEl("line", { x1: "58", y1: "152", x2: "142", y2: "152", stroke: "#581c87", "stroke-width": "1", opacity: "0.45" }),
+    svgEl("path", {
+      class: "door-train-shadow",
+      d: "M88,180 L90,132 Q90,118 100,118 Q110,118 110,132 L112,180 Z M100,98 A9,10 0 1,1 99.9,98 Z",
+      fill: "#120720",
+      opacity: "0.62"
+    })
+  );
+  svg.append(shadowGroup);
+
+  // Brass/iron arched window trim
+  svg.append(
+    svgEl("path", {
+      d: "M58,176 L58,104 Q58,76 100,76 Q142,76 142,104 L142,176 Z",
+      fill: "none",
+      stroke: "#a78bfa",
+      "stroke-opacity": "0.65",
+      "stroke-width": "2.2"
+    })
+  );
+
+  // Lower recessed carriage paneling & brass grab handle
+  svg.append(
+    svgEl("rect", { x: "52", y: "194", width: "96", height: "78", rx: "4", fill: "#120d1c", stroke: "#3b2859", "stroke-width": "1.4" }),
+    svgEl("rect", { x: "145", y: "178", width: "8", height: "34", rx: "3", fill: "#7c5ca8", opacity: "0.85" }),
+    // Iron vestibule step plate
+    svgEl("rect", { x: "20", y: "286", width: "160", height: "12", rx: "2", fill: "#171124", stroke: "#c084fc", "stroke-opacity": "0.32" })
+  );
+
+  return svg;
+}
+
+const DOOR_ARTWORK_BUILDERS = {
+  ship: buildShipDoorArtwork,
+  hospital: buildHospitalDoorArtwork,
+  library: buildLibraryDoorArtwork,
+  train: buildTrainDoorArtwork
+};
+
+function createDoorAtmosphereLayers(theme) {
+  const layer = document.createElement("span");
+  layer.className = `door-atmosphere door-atmosphere--${theme}`;
+  layer.setAttribute("aria-hidden", "true");
+
+  if (theme === "ship") {
+    const droplets = [
+      { x: "22%", delay: "-0.4s", dur: "3.4s" },
+      { x: "38%", delay: "-1.9s", dur: "4.1s" },
+      { x: "66%", delay: "-1.1s", dur: "3.7s" },
+      { x: "80%", delay: "-2.6s", dur: "4.5s" },
+      { x: "52%", delay: "-0.8s", dur: "3.9s" }
+    ];
+    for (const d of droplets) {
+      const drop = document.createElement("span");
+      drop.className = "door-water-drop";
+      drop.style.setProperty("--drop-x", d.x);
+      drop.style.setProperty("--drop-delay", d.delay);
+      drop.style.setProperty("--drop-dur", d.dur);
+      layer.append(drop);
+    }
+  } else if (theme === "hospital") {
+    const mistA = document.createElement("span");
+    mistA.className = "door-mist door-mist--a";
+    const mistB = document.createElement("span");
+    mistB.className = "door-mist door-mist--b";
+    layer.append(mistA, mistB);
+  } else if (theme === "library") {
+    const motes = [
+      { x: "24%", y: "68%", dx: "-14px", dy: "-48px", delay: "-0.5s", dur: "5.2s", page: false },
+      { x: "44%", y: "56%", dx: "12px", dy: "-58px", delay: "-2.1s", dur: "6.0s", page: false },
+      { x: "58%", y: "74%", dx: "-10px", dy: "-54px", delay: "-1.3s", dur: "4.8s", page: false },
+      { x: "74%", y: "62%", dx: "16px", dy: "-50px", delay: "-3.4s", dur: "5.6s", page: false },
+      { x: "36%", y: "42%", dx: "18px", dy: "-42px", delay: "-2.8s", dur: "6.6s", page: true },
+      { x: "64%", y: "48%", dx: "-16px", dy: "-46px", delay: "-0.9s", dur: "7.2s", page: true }
+    ];
+    for (const m of motes) {
+      const particle = document.createElement("span");
+      particle.className = m.page ? "door-gold-page" : "door-gold-spark";
+      particle.style.setProperty("--p-x", m.x);
+      particle.style.setProperty("--p-y", m.y);
+      particle.style.setProperty("--p-dx", m.dx);
+      particle.style.setProperty("--p-dy", m.dy);
+      particle.style.setProperty("--p-delay", m.delay);
+      particle.style.setProperty("--p-dur", m.dur);
+      layer.append(particle);
+    }
+  } else if (theme === "train") {
+    const mist = document.createElement("span");
+    mist.className = "door-train-mist";
+    layer.append(mist);
+  }
+
+  return layer;
+}
+
 function createMemoryArchway({ setting, slotIndex, isCompleted, onEnterSetting, onInspect, onLeave }) {
+  const displayTitle = setting.door.label.toUpperCase();
   const door = document.createElement("button");
   door.type = "button";
   door.dataset.settingId = setting.id;
@@ -160,43 +752,87 @@ function createMemoryArchway({ setting, slotIndex, isCompleted, onEnterSetting, 
   door.dataset.doorSlot = String(slotIndex);
   door.dataset.completed = String(isCompleted);
   door.disabled = isCompleted;
+  door.setAttribute(
+    "aria-label",
+    isCompleted ? `${displayTitle} — Restored` : `${displayTitle} — Enter memory`
+  );
   door.className = isCompleted
-    ? "hub-door cave-door is-completed"
-    : "hub-door cave-door";
+    ? `hub-door cave-door ancient-door ancient-door--${setting.theme} is-completed`
+    : `hub-door cave-door ancient-door ancient-door--${setting.theme}`;
 
-  const frame = document.createElement("span");
-  frame.className = "cave-door-frame";
-  frame.setAttribute("aria-hidden", "true");
+  // Outer carved stone niche & ambient aura
+  const aura = document.createElement("span");
+  aura.className = "ancient-door-aura";
+  aura.setAttribute("aria-hidden", "true");
 
-  const portal = document.createElement("span");
-  portal.className = "cave-door-portal";
-  frame.append(portal);
+  // Bespoke physical architectural doorway SVG
+  const archShell = document.createElement("span");
+  archShell.className = "ancient-door-arch";
+  archShell.setAttribute("aria-hidden", "true");
 
-  const content = document.createElement("span");
-  content.className = "cave-door-content";
+  const artworkBuilder = DOOR_ARTWORK_BUILDERS[setting.theme];
+  if (artworkBuilder) {
+    archShell.append(artworkBuilder());
+  }
+  archShell.append(createDoorAtmosphereLayers(setting.theme));
 
-  const emblem = document.createElement("span");
-  emblem.className = "cave-door-emblem";
-  emblem.textContent = setting.door.icon;
-  emblem.setAttribute("aria-hidden", "true");
+  // Wet ground reflection cast directly onto the cave floor
+  const reflection = document.createElement("span");
+  reflection.className = `ancient-door-reflection ancient-door-reflection--${setting.theme}`;
+  reflection.setAttribute("aria-hidden", "true");
 
-  const label = document.createElement("span");
-  label.className = "cave-door-label";
-  label.textContent = setting.door.label;
+  // Physical threshold nameplate (subtly carved at rest, illuminates as THE SHIP / etc. on hover/focus)
+  const plate = document.createElement("span");
+  plate.className = "ancient-door-plate";
 
-  const status = document.createElement("span");
-  status.className = "cave-door-status";
-  status.textContent = isCompleted ? "Restored" : "Enter";
+  const titleEl = document.createElement("span");
+  titleEl.className = "ancient-door-title";
+  titleEl.textContent = displayTitle;
 
-  content.append(emblem, label, status);
-  door.append(frame, content);
+  const statusEl = document.createElement("span");
+  statusEl.className = "ancient-door-status";
+  statusEl.textContent = isCompleted ? "Restored" : "Enter";
+
+  plate.append(titleEl, statusEl);
+  door.append(aura, archShell, reflection, plate);
 
   if (!isCompleted) {
-    door.addEventListener("click", () => onEnterSetting(setting.id));
-    door.addEventListener("mouseenter", () => onInspect(setting.theme, setting.intro));
-    door.addEventListener("focus", () => onInspect(setting.theme, setting.intro));
-    door.addEventListener("mouseleave", onLeave);
-    door.addEventListener("blur", onLeave);
+    let transientTimer = null;
+
+    const handleInspect = () => {
+      onInspect(setting.theme, setting.intro);
+      startDoorAmbience(setting.theme);
+
+      if (!isMotionReduced()) {
+        if (setting.theme === "hospital") {
+          door.classList.remove("is-hover-flicker");
+          void door.offsetWidth;
+          door.classList.add("is-hover-flicker");
+          clearTimeout(transientTimer);
+          transientTimer = setTimeout(() => door.classList.remove("is-hover-flicker"), 520);
+        } else if (setting.theme === "train") {
+          door.classList.remove("is-shadow-pass");
+          void door.offsetWidth;
+          door.classList.add("is-shadow-pass");
+          clearTimeout(transientTimer);
+          transientTimer = setTimeout(() => door.classList.remove("is-shadow-pass"), 1400);
+        }
+      }
+    };
+
+    const handleLeave = () => {
+      stopDoorAmbience();
+      onLeave();
+    };
+
+    door.addEventListener("click", () => {
+      stopDoorAmbience();
+      onEnterSetting(setting.id);
+    });
+    door.addEventListener("mouseenter", handleInspect);
+    door.addEventListener("focus", handleInspect);
+    door.addEventListener("mouseleave", handleLeave);
+    door.addEventListener("blur", handleLeave);
   }
 
   return door;
@@ -208,6 +844,12 @@ function createFinalSanctumDoor({ settings, completedIds, finalUnlocked, onEnter
   finalDoor.dataset.finalDoor = "true";
   finalDoor.dataset.unlocked = String(finalUnlocked);
   finalDoor.disabled = !finalUnlocked;
+  finalDoor.setAttribute(
+    "aria-label",
+    finalUnlocked
+      ? "The Final Door — Open"
+      : `Sealed Centre Door — ${completedIds.length} of ${settings.length} fragments restored`
+  );
   finalDoor.className = finalUnlocked
     ? "hub-door hub-final-door cave-door cave-final-door is-unlocked"
     : "hub-door hub-final-door cave-door cave-final-door is-sealed";
@@ -225,12 +867,12 @@ function createFinalSanctumDoor({ settings, completedIds, finalUnlocked, onEnter
 
   const emblem = document.createElement("span");
   emblem.className = "cave-door-emblem";
-  emblem.textContent = finalUnlocked ? "🚪" : "🔒";
+  emblem.textContent = finalUnlocked ? "✦" : "◈";
   emblem.setAttribute("aria-hidden", "true");
 
   const label = document.createElement("span");
   label.className = "cave-door-label";
-  label.textContent = finalUnlocked ? "The Final Door" : "Sealed Centre Door";
+  label.textContent = finalUnlocked ? "THE FINAL DOOR" : "SEALED SANCTUM";
 
   const runeSockets = document.createElement("span");
   runeSockets.className = "cave-rune-sockets";
@@ -247,7 +889,7 @@ function createFinalSanctumDoor({ settings, completedIds, finalUnlocked, onEnter
   const status = document.createElement("span");
   status.className = "cave-door-status";
   status.textContent = finalUnlocked
-    ? "Open"
+    ? "Step Through"
     : `${completedIds.length} / ${settings.length} fragments`;
 
   content.append(emblem, label, runeSockets, status);
@@ -255,7 +897,10 @@ function createFinalSanctumDoor({ settings, completedIds, finalUnlocked, onEnter
 
   if (finalUnlocked) {
     const finalWhisper = "Four fragments glow in the stone. Step through to face what remains.";
-    finalDoor.addEventListener("click", onEnterFinal);
+    finalDoor.addEventListener("click", () => {
+      stopDoorAmbience();
+      onEnterFinal();
+    });
     finalDoor.addEventListener("mouseenter", () => onInspect("final", finalWhisper));
     finalDoor.addEventListener("focus", () => onInspect("final", finalWhisper));
     finalDoor.addEventListener("mouseleave", onLeave);
@@ -266,8 +911,8 @@ function createFinalSanctumDoor({ settings, completedIds, finalUnlocked, onEnter
 }
 
 /**
- * Builds the interactive Cave Hub sanctuary (four carved-stone memory archways
- * flanking the sealed/unlocked centre door, with reactive lighting and whisper preview).
+ * Builds the Four Ancient Doors carved into the distant cave wall (flanking the
+ * central Sealed Sanctum), plus the subtle floating whisper caption over the wet cave floor.
  * Receives precomputed unlock status so no game rules live here.
  */
 export function createHubDoors({
@@ -275,15 +920,16 @@ export function createHubDoors({
   completedIds,
   finalUnlocked,
   onEnterSetting,
-  onEnterFinal
+  onEnterFinal,
+  onThemeChange
 }) {
   const stage = document.createElement("section");
-  stage.className = finalUnlocked ? "cave-stage is-final-unlocked" : "cave-stage";
-  stage.setAttribute("aria-label", "Memory doors");
+  stage.className = "cave-stage";
+  stage.setAttribute("aria-label", "The four ancient doors");
 
   const defaultWhisper = finalUnlocked
     ? "The seal has broken. The centre archway waits for you."
-    : "Hover or focus a doorway to listen beyond the stone.";
+    : "Approach an ancient doorway carved into the cavern wall.";
 
   const whisperBar = document.createElement("div");
   whisperBar.className = "cave-whisper-bar";
@@ -294,25 +940,13 @@ export function createHubDoors({
   whisperBar.append(whisperText);
 
   const setCavernFocus = (theme, text) => {
-    if (theme) {
-      stage.dataset.activeTheme = theme;
-    } else {
-      delete stage.dataset.activeTheme;
-    }
+    onThemeChange?.(theme);
     whisperText.textContent = text || defaultWhisper;
   };
 
   const resetCavernFocus = () => {
     setCavernFocus(null, defaultWhisper);
   };
-
-  const atmosphereGlow = document.createElement("div");
-  atmosphereGlow.className = "cave-atmosphere-glow";
-  atmosphereGlow.setAttribute("aria-hidden", "true");
-
-  const mist = document.createElement("div");
-  mist.className = "cave-mist";
-  mist.setAttribute("aria-hidden", "true");
 
   const gallery = document.createElement("div");
   gallery.className = "cave-arch-gallery";
@@ -358,16 +992,6 @@ export function createHubDoors({
     );
   });
 
-  stage.append(
-    createCaveBackdrop(),
-    atmosphereGlow,
-    mist,
-    createCaveMotes(),
-    gallery,
-    whisperBar
-  );
-
-  attachStageParallax(stage);
-
+  stage.append(gallery, whisperBar);
   return stage;
 }
