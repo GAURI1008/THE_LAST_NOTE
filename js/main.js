@@ -3,6 +3,7 @@ import { renderDebugPanel } from "./debug.js";
 import { captureCardSnapshot, clearAshBurst, playAshBurst } from "./effects/ashBurst.js";
 import { clearCandleCounter, renderCandleCounter } from "./effects/candles.js";
 import { clearCandlelight, renderCandlelight } from "./effects/candlelight.js";
+import { stopDoorAmbience, unlockDoorAudio } from "./effects/doorAudio.js";
 import { applyEndingPayoff, clearEndingEffects } from "./effects/endingPayoffs.js";
 import { cancelActiveHold, cancelKeyboardHold, startKeyboardHold } from "./effects/holdToSpend.js";
 import { captureNoteSnapshot, playSealAnimation } from "./effects/sealAnimation.js";
@@ -155,6 +156,7 @@ function handleChooseEnding(finalChoice) {
 }
 
 function handleStartFromTitle() {
+  unlockDoorAudio();
   showTitle = false;
   render();
 }
@@ -305,6 +307,10 @@ function render() {
     }
   } else {
     clearCandlelight();
+  }
+
+  if (showTitle || state.phase !== "hub") {
+    stopDoorAmbience();
   }
 
   if (showTitle) {

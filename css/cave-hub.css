@@ -411,8 +411,32 @@ main.hub-screen.title-screen {
   box-shadow: 0 0 8px var(--dot-accent, var(--accent));
 }
 
+.cave-sound-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.3rem 0.72rem;
+  border-radius: 9999px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(6, 6, 12, 0.5);
+  backdrop-filter: blur(6px);
+  font-size: 0.68rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: rgba(232, 230, 240, 0.76);
+  cursor: pointer;
+  transition: border-color 0.25s ease, color 0.25s ease, background-color 0.25s ease;
+}
+
+.cave-sound-toggle:hover,
+.cave-sound-toggle:focus-visible {
+  border-color: rgba(255, 255, 255, 0.45);
+  color: #ffffff;
+  background: rgba(14, 15, 26, 0.78);
+}
+
 /* ==========================================================================
-   Ancient Stone Doorways Standing Directly Inside the Cavern
+   The Four Ancient Doors Carved Into the Distant Cave Wall
    ========================================================================== */
 
 .cave-stage {
@@ -422,16 +446,16 @@ main.hub-screen.title-screen {
   flex-direction: column;
   justify-content: center;
   align-items: center;
-  padding: 0.5rem 0 0.25rem;
+  padding: 0.35rem 0 0.2rem;
 }
 
 .cave-arch-gallery {
   width: 100%;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 1rem;
+  gap: 1.25rem 0.9rem;
   align-items: end;
-  perspective: 1200px;
+  perspective: 1300px;
 }
 
 @media (max-width: 440px) {
@@ -442,29 +466,582 @@ main.hub-screen.title-screen {
 
 @media (min-width: 900px) {
   .cave-arch-gallery {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.04fr) minmax(0, 1.24fr) minmax(0, 1.04fr) minmax(0, 1fr);
-    gap: clamp(0.85rem, 1.8vw, 1.6rem);
+    /* Four large architectural doorways flanking the central sealed sanctum */
+    grid-template-columns: minmax(0, 1.12fr) minmax(0, 1.15fr) minmax(0, 0.86fr) minmax(0, 1.15fr) minmax(0, 1.12fr);
+    gap: clamp(0.75rem, 1.6vw, 1.45rem);
     align-items: end;
     transform: translate3d(calc(var(--px) * -0.35), calc(var(--py) * -0.25), 0);
     transition: transform 0.28s ease-out;
   }
 }
 
-/* Ancient Carved-Stone Archway */
-.cave-door.hub-door {
+/* ==========================================================================
+   Bespoke Physical Ancient Doorways (Not UI Cards)
+   ========================================================================== */
+
+.ancient-door.hub-door {
   --door-tilt: 0deg;
   --door-scale: 1;
+  --door-accent: var(--accent);
+  --door-deep: #1e1b4b;
 
   position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: flex-end;
-  min-height: 205px;
-  padding: 0.85rem 0.65rem 1.05rem;
-  border-radius: 999px 999px 10px 10px;
-  /* Heavy dark carved stone lintel & jambs blending into the cave wall */
-  border: 2px solid color-mix(in srgb, var(--door-accent, var(--accent)) 22%, rgba(92, 96, 118, 0.34));
+  width: 100%;
+  min-height: 235px;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text);
+  text-align: center;
+  cursor: pointer;
+  overflow: visible;
+  transform: rotateY(var(--door-tilt)) scale(var(--door-scale));
+  transform-style: preserve-3d;
+  transition:
+    transform 0.42s cubic-bezier(0.22, 1, 0.36, 1),
+    filter 0.35s ease;
+}
+
+@media (min-width: 900px) {
+  .ancient-door.hub-door {
+    min-height: clamp(270px, 41vh, 375px);
+  }
+
+  /* Perspective amphitheater curve along the distant cave wall */
+  .ancient-door[data-door-slot="0"] {
+    --door-tilt: 12deg;
+    --door-scale: 0.97;
+  }
+  .ancient-door[data-door-slot="1"] {
+    --door-tilt: 5deg;
+    --door-scale: 1;
+  }
+  .ancient-door[data-door-slot="2"] {
+    --door-tilt: -5deg;
+    --door-scale: 1;
+  }
+  .ancient-door[data-door-slot="3"] {
+    --door-tilt: -12deg;
+    --door-scale: 0.97;
+  }
+}
+
+/* Accessible keyboard focus indicator directly framing the doorway */
+.ancient-door.hub-door:focus-visible {
+  outline: 2px solid var(--door-accent);
+  outline-offset: 8px;
+  border-radius: 14px;
+}
+
+/* Soft glowing light aura radiating into the rock around each doorway */
+.ancient-door-aura {
+  position: absolute;
+  inset: -6% -8% 8%;
+  border-radius: 50% 50% 24% 24%;
+  background: radial-gradient(
+    ellipse 68% 72% at 50% 48%,
+    color-mix(in srgb, var(--door-accent) 34%, transparent) 0%,
+    color-mix(in srgb, var(--door-deep) 24%, transparent) 46%,
+    transparent 76%
+  );
+  filter: blur(18px);
+  opacity: 0.65;
+  pointer-events: none;
+  z-index: 0;
+  transition: opacity 0.4s ease, transform 0.45s ease;
+}
+
+/* Architectural SVG doorway container */
+.ancient-door-arch {
+  position: relative;
+  z-index: 2;
+  display: block;
+  width: 100%;
+  max-width: 215px;
+  aspect-ratio: 2 / 3;
+  overflow: visible;
+  filter: drop-shadow(0 18px 28px rgba(0, 0, 0, 0.9));
+  transition: filter 0.38s ease;
+}
+
+.door-art {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.door-svg-glow {
+  transition: opacity 0.35s ease, filter 0.35s ease;
+}
+
+/* Atmospheric overlay inside each doorway (droplets, mist, golden sparks, etc.) */
+.door-atmosphere {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 3;
+}
+
+/* Wet cave-floor light reflection directly beneath each doorway */
+.ancient-door-reflection {
+  position: absolute;
+  left: 4%;
+  right: 4%;
+  bottom: -26px;
+  height: 44px;
+  border-radius: 50%;
+  background: radial-gradient(
+    ellipse 64% 72% at 50% 18%,
+    color-mix(in srgb, var(--door-accent) 52%, transparent) 0%,
+    color-mix(in srgb, var(--door-accent) 18%, transparent) 52%,
+    transparent 82%
+  );
+  filter: blur(10px);
+  opacity: 0.62;
+  pointer-events: none;
+  z-index: 1;
+  transition: opacity 0.38s ease, transform 0.42s ease, filter 0.38s ease;
+}
+
+/* Threshold Title Plate: subtly carved at rest, reveals brightly on hover/focus */
+.ancient-door-plate {
+  position: relative;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.16rem;
+  margin-top: 0.35rem;
+  padding: 0.22rem 0.65rem;
+  pointer-events: none;
+  opacity: 0.52;
+  transform: translateY(3px);
+  transition: opacity 0.32s ease, transform 0.35s ease;
+}
+
+.ancient-door-title {
+  font-family: "Lora", Georgia, serif;
+  font-size: clamp(0.76rem, 1.05vw, 0.92rem);
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: rgba(244, 242, 250, 0.92);
+  text-shadow:
+    0 2px 12px rgba(0, 0, 0, 0.98),
+    0 0 18px color-mix(in srgb, var(--door-accent) 55%, transparent);
+  white-space: nowrap;
+}
+
+.ancient-door-status {
+  font-size: 0.58rem;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: color-mix(in srgb, var(--door-accent) 78%, #ffffff);
+  opacity: 0;
+  transform: translateY(-2px);
+  transition: opacity 0.28s ease, transform 0.28s ease;
+}
+
+/* Hover & Keyboard Focus: physical elevation, glow intensification, title reveal */
+.ancient-door.hub-door:not(:disabled):hover,
+.ancient-door.hub-door:not(:disabled):focus-visible {
+  transform: rotateY(calc(var(--door-tilt) * 0.35)) translateY(-8px) scale(calc(var(--door-scale) * 1.04));
+}
+
+.ancient-door.hub-door:not(:disabled):hover .ancient-door-aura,
+.ancient-door.hub-door:not(:disabled):focus-visible .ancient-door-aura {
+  opacity: 1;
+  transform: scale(1.12);
+}
+
+.ancient-door.hub-door:not(:disabled):hover .ancient-door-arch,
+.ancient-door.hub-door:not(:disabled):focus-visible .ancient-door-arch {
+  filter:
+    drop-shadow(0 22px 32px rgba(0, 0, 0, 0.95))
+    drop-shadow(0 0 22px color-mix(in srgb, var(--door-accent) 52%, transparent));
+}
+
+.ancient-door.hub-door:not(:disabled):hover .ancient-door-reflection,
+.ancient-door.hub-door:not(:disabled):focus-visible .ancient-door-reflection {
+  opacity: 1;
+  transform: scale(1.2, 1.15);
+}
+
+.ancient-door.hub-door:not(:disabled):hover .ancient-door-plate,
+.ancient-door.hub-door:not(:disabled):focus-visible .ancient-door-plate {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.ancient-door.hub-door:not(:disabled):hover .ancient-door-status,
+.ancient-door.hub-door:not(:disabled):focus-visible .ancient-door-status {
+  opacity: 0.92;
+  transform: translateY(0);
+}
+
+/* ==========================================================================
+   DOOR 01: THE SHIP (Deep Ocean Blue)
+   ========================================================================== */
+
+.ancient-door--ship {
+  --door-accent: #38bdf8;
+  --door-deep: #0c4a6e;
+}
+
+.ancient-door--ship .door-svg-glow {
+  animation: ship-glow-pulse 4.8s ease-in-out infinite;
+}
+
+.ancient-door--ship .door-ship-hatch {
+  transform-origin: 100px 160px;
+  animation: ship-metal-sway 7.5s ease-in-out infinite;
+}
+
+.ancient-door-reflection--ship {
+  background:
+    repeating-linear-gradient(
+      180deg,
+      rgba(125, 211, 252, 0.24) 0px,
+      rgba(125, 211, 252, 0.24) 2px,
+      transparent 2px,
+      transparent 7px
+    ),
+    radial-gradient(ellipse 68% 76% at 50% 18%, rgba(56, 189, 248, 0.56) 0%, rgba(12, 74, 110, 0.25) 55%, transparent 82%);
+  animation: ship-water-ripple 4.2s ease-in-out infinite alternate;
+}
+
+.door-water-drop {
+  position: absolute;
+  left: var(--drop-x, 50%);
+  top: 18%;
+  width: 3px;
+  height: 9px;
+  border-radius: 50% 50% 60% 60%;
+  background: linear-gradient(180deg, rgba(186, 230, 253, 0.1), rgba(125, 211, 252, 0.85));
+  box-shadow: 0 0 6px rgba(56, 189, 248, 0.7);
+  opacity: 0;
+  animation: ship-drop-fall var(--drop-dur, 3.8s) ease-in var(--drop-delay, 0s) infinite;
+}
+
+.ancient-door--ship:not(:disabled):hover .door-svg-glow,
+.ancient-door--ship:not(:disabled):focus-visible .door-svg-glow {
+  filter: brightness(1.38);
+}
+
+.ancient-door--ship:not(:disabled):hover .ancient-door-reflection--ship,
+.ancient-door--ship:not(:disabled):focus-visible .ancient-door-reflection--ship {
+  filter: blur(8px) brightness(1.45);
+}
+
+@keyframes ship-glow-pulse {
+  0%, 100% { opacity: 0.68; }
+  50% { opacity: 1; }
+}
+
+@keyframes ship-metal-sway {
+  0%, 100% { transform: translate3d(0, 0, 0) rotate(0deg); }
+  35% { transform: translate3d(0.6px, 0.8px, 0) rotate(0.32deg); }
+  70% { transform: translate3d(-0.5px, 0.4px, 0) rotate(-0.25deg); }
+}
+
+@keyframes ship-drop-fall {
+  0% { opacity: 0; transform: translate3d(0, 0, 0) scaleY(0.7); }
+  15% { opacity: 0.78; }
+  85% { opacity: 0.55; }
+  100% { opacity: 0; transform: translate3d(0, 175px, 0) scaleY(1.25); }
+}
+
+@keyframes ship-water-ripple {
+  0% { transform: scaleX(0.95) scaleY(1); }
+  100% { transform: scaleX(1.06) scaleY(1.08); }
+}
+
+/* ==========================================================================
+   DOOR 02: THE HOSPITAL (Pale Green)
+   ========================================================================== */
+
+.ancient-door--hospital {
+  --door-accent: #6ee7b7;
+  --door-deep: #064e3b;
+}
+
+.ancient-door--hospital .door-hospital-flicker {
+  animation: hospital-flicker 6.5s linear infinite;
+}
+
+.ancient-door--hospital.is-hover-flicker .door-hospital-flicker {
+  animation: hospital-hover-burst 0.48s linear 1;
+}
+
+.door-mist {
+  position: absolute;
+  left: -25%;
+  right: -25%;
+  bottom: 0;
+  height: 46%;
+  border-radius: 50%;
+  background: radial-gradient(
+    ellipse 62% 58% at 50% 72%,
+    rgba(209, 250, 229, 0.24) 0%,
+    rgba(110, 231, 183, 0.1) 52%,
+    transparent 78%
+  );
+  filter: blur(12px);
+}
+
+.door-mist--a {
+  animation: hospital-mist-drift 9s ease-in-out infinite alternate;
+}
+
+.door-mist--b {
+  height: 34%;
+  opacity: 0.65;
+  animation: hospital-mist-drift 13s ease-in-out -4s infinite alternate-reverse;
+}
+
+.ancient-door--hospital:not(:disabled):hover .door-svg-glow,
+.ancient-door--hospital:not(:disabled):focus-visible .door-svg-glow {
+  filter: brightness(1.42);
+}
+
+@keyframes hospital-flicker {
+  0%, 44%, 48%, 76%, 80%, 100% { opacity: 0.88; }
+  45% { opacity: 0.32; }
+  46.5% { opacity: 0.95; }
+  77.5% { opacity: 0.42; }
+  78.5% { opacity: 0.78; }
+}
+
+@keyframes hospital-hover-burst {
+  0% { opacity: 1; }
+  22% { opacity: 0.25; }
+  45% { opacity: 1; }
+  68% { opacity: 0.5; }
+  100% { opacity: 1; }
+}
+
+@keyframes hospital-mist-drift {
+  0% { transform: translate3d(-12%, 4px, 0) scaleX(0.95); opacity: 0.45; }
+  100% { transform: translate3d(12%, -5px, 0) scaleX(1.08); opacity: 0.85; }
+}
+
+/* ==========================================================================
+   DOOR 03: THE LIBRARY (Antique Gold)
+   ========================================================================== */
+
+.ancient-door--library {
+  --door-accent: #f5b942;
+  --door-deep: #78350f;
+}
+
+.ancient-door--library .door-svg-glow {
+  animation: library-glow-pulse 5.4s ease-in-out infinite;
+}
+
+.ancient-door--library .door-library-runes {
+  opacity: 0.65;
+  transition: opacity 0.35s ease, filter 0.35s ease;
+}
+
+.ancient-door--library:not(:disabled):hover .door-library-runes,
+.ancient-door--library:not(:disabled):focus-visible .door-library-runes {
+  opacity: 1;
+  filter: drop-shadow(0 0 6px rgba(253, 230, 138, 0.85));
+}
+
+.door-gold-spark {
+  position: absolute;
+  left: var(--p-x, 50%);
+  top: var(--p-y, 65%);
+  width: 3.5px;
+  height: 3.5px;
+  border-radius: 9999px;
+  background: #fef3c7;
+  box-shadow: 0 0 8px #f5b942, 0 0 14px rgba(245, 185, 66, 0.75);
+  opacity: 0;
+  animation: library-spark-float var(--p-dur, 5.4s) ease-out var(--p-delay, 0s) infinite;
+}
+
+.door-gold-page {
+  position: absolute;
+  left: var(--p-x, 50%);
+  top: var(--p-y, 50%);
+  width: 8px;
+  height: 10px;
+  border-radius: 1px;
+  background: linear-gradient(135deg, rgba(254, 243, 199, 0.85), rgba(245, 185, 66, 0.45));
+  box-shadow: 0 0 8px rgba(245, 185, 66, 0.55);
+  opacity: 0;
+  animation: library-page-float var(--p-dur, 6.8s) ease-in-out var(--p-delay, 0s) infinite;
+}
+
+.ancient-door--library:not(:disabled):hover .door-gold-spark,
+.ancient-door--library:not(:disabled):focus-visible .door-gold-spark,
+.ancient-door--library:not(:disabled):hover .door-gold-page,
+.ancient-door--library:not(:disabled):focus-visible .door-gold-page {
+  filter: brightness(1.45);
+}
+
+.ancient-door--library:not(:disabled):hover .door-atmosphere--library,
+.ancient-door--library:not(:disabled):focus-visible .door-atmosphere--library {
+  opacity: 1;
+  transform: scale(1.06);
+}
+
+.door-atmosphere--library {
+  opacity: 0.74;
+  transition: opacity 0.35s ease, transform 0.4s ease;
+}
+
+@keyframes library-glow-pulse {
+  0%, 100% { opacity: 0.72; }
+  50% { opacity: 1; }
+}
+
+@keyframes library-spark-float {
+  0% { opacity: 0; transform: translate3d(0, 8px, 0) scale(0.6); }
+  25% { opacity: 0.9; }
+  75% { opacity: 0.65; }
+  100% { opacity: 0; transform: translate3d(var(--p-dx, 14px), var(--p-dy, -52px), 0) scale(1.15); }
+}
+
+@keyframes library-page-float {
+  0% { opacity: 0; transform: translate3d(0, 10px, 0) rotate(-14deg) scale(0.75); }
+  25% { opacity: 0.72; }
+  65% { opacity: 0.55; transform: translate3d(calc(var(--p-dx, 16px) * 0.6), calc(var(--p-dy, -44px) * 0.6), 0) rotate(18deg) scale(1); }
+  100% { opacity: 0; transform: translate3d(var(--p-dx, 16px), var(--p-dy, -44px), 0) rotate(-8deg) scale(0.85); }
+}
+
+/* ==========================================================================
+   DOOR 04: THE TRAIN (Dusk Purple)
+   ========================================================================== */
+
+.ancient-door--train {
+  --door-accent: #c084fc;
+  --door-deep: #3b0764;
+}
+
+.ancient-door--train .door-svg-glow {
+  animation: train-glow-pulse 5.2s ease-in-out infinite;
+}
+
+.ancient-door--train .door-train-shadow {
+  animation: train-shadow-idle 11s ease-in-out infinite;
+}
+
+.ancient-door--train.is-shadow-pass .door-train-shadow {
+  animation: train-shadow-hover 1.35s ease-in-out 1;
+}
+
+.door-train-mist {
+  position: absolute;
+  left: -35%;
+  right: -35%;
+  top: 42%;
+  height: 38%;
+  background: radial-gradient(
+    ellipse 58% 48% at 50% 50%,
+    rgba(216, 180, 254, 0.22) 0%,
+    rgba(168, 85, 247, 0.1) 50%,
+    transparent 78%
+  );
+  filter: blur(14px);
+  animation: train-mist-pass 8.5s ease-in-out infinite alternate;
+}
+
+.ancient-door--train:not(:disabled):hover .door-svg-glow,
+.ancient-door--train:not(:disabled):focus-visible .door-svg-glow {
+  filter: brightness(1.4);
+}
+
+@keyframes train-glow-pulse {
+  0%, 100% { opacity: 0.7; }
+  50% { opacity: 1; }
+}
+
+@keyframes train-shadow-idle {
+  0%, 58%, 100% { transform: translateX(-52px); opacity: 0; }
+  66% { opacity: 0.62; }
+  78% { transform: translateX(0px); opacity: 0.68; }
+  88% { opacity: 0.5; }
+  96% { transform: translateX(52px); opacity: 0; }
+}
+
+@keyframes train-shadow-hover {
+  0% { transform: translateX(-48px); opacity: 0; }
+  25% { opacity: 0.78; }
+  75% { opacity: 0.72; }
+  100% { transform: translateX(48px); opacity: 0; }
+}
+
+@keyframes train-mist-pass {
+  0% { transform: translate3d(-18%, 0, 0); opacity: 0.42; }
+  100% { transform: translate3d(18%, -4px, 0); opacity: 0.82; }
+}
+
+/* ==========================================================================
+   Restored (Completed) Ancient Doorway State
+   ========================================================================== */
+
+.ancient-door.hub-door.is-completed {
+  cursor: not-allowed;
+  opacity: 0.52;
+  filter: saturate(0.28) brightness(0.8);
+}
+
+.ancient-door.hub-door.is-completed .door-svg-glow,
+.ancient-door.hub-door.is-completed .door-ship-hatch,
+.ancient-door.hub-door.is-completed .door-hospital-flicker,
+.ancient-door.hub-door.is-completed .door-train-shadow,
+.ancient-door.hub-door.is-completed .ancient-door-reflection {
+  animation: none;
+}
+
+.ancient-door.hub-door.is-completed .door-atmosphere {
+  display: none;
+}
+
+.ancient-door.hub-door.is-completed .ancient-door-aura,
+.ancient-door.hub-door.is-completed .ancient-door-reflection {
+  opacity: 0.14;
+}
+
+.ancient-door.hub-door.is-completed .ancient-door-plate {
+  opacity: 0.7;
+  transform: translateY(0);
+}
+
+.ancient-door.hub-door.is-completed .ancient-door-status {
+  opacity: 0.78;
+  color: rgba(232, 230, 240, 0.68);
+}
+
+/* ==========================================================================
+   Monumental Central Sealed / Unlocked Final Sanctum Door
+   ========================================================================== */
+
+.cave-final-door.hub-final-door {
+  --door-accent: #8b7cf6;
+
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  grid-column: 1 / -1;
+  order: 10;
+  min-height: 210px;
+  border-radius: 999px 999px 12px 12px;
+  padding: 1rem 0.75rem 1.05rem;
+  border: 2px solid rgba(148, 152, 180, 0.22);
   border-bottom-color: rgba(15, 16, 24, 0.9);
   background:
     radial-gradient(ellipse 90% 80% at 50% 25%, rgba(30, 32, 44, 0.55), rgba(6, 7, 11, 0.92) 78%),
@@ -478,249 +1055,96 @@ main.hub-screen.title-screen {
   text-align: center;
   cursor: pointer;
   overflow: visible;
-  transform: rotateY(var(--door-tilt)) scale(var(--door-scale));
-  transform-style: preserve-3d;
-  transition:
-    transform 0.38s cubic-bezier(0.22, 1, 0.36, 1),
-    border-color 0.35s ease,
-    box-shadow 0.4s ease,
-    filter 0.35s ease;
-}
-
-@media (min-width: 900px) {
-  .cave-door.hub-door {
-    min-height: clamp(235px, 35vh, 330px);
-  }
-
-  /* Perspective amphitheater curve: outer doors angled inward into the cavern */
-  .cave-door[data-door-slot="0"] {
-    --door-tilt: 11deg;
-    --door-scale: 0.95;
-  }
-  .cave-door[data-door-slot="1"] {
-    --door-tilt: 5deg;
-    --door-scale: 0.99;
-  }
-  .cave-door[data-door-slot="2"] {
-    --door-tilt: -5deg;
-    --door-scale: 0.99;
-  }
-  .cave-door[data-door-slot="3"] {
-    --door-tilt: -11deg;
-    --door-scale: 0.95;
-  }
-}
-
-/* Carved stone keystone accent at the top of each arch */
-.cave-door::before {
-  content: "";
-  position: absolute;
-  top: -5px;
-  left: 50%;
-  width: 24px;
-  height: 11px;
-  transform: translateX(-50%);
-  clip-path: polygon(12% 0, 88% 0, 100% 100%, 0 100%);
-  background: linear-gradient(180deg, rgba(64, 68, 86, 0.65), rgba(14, 15, 22, 0.95));
-  border-top: 1px solid rgba(255, 255, 255, 0.14);
-  pointer-events: none;
-  z-index: 4;
-}
-
-/* Wet reflective cave floor light pool cast directly below each doorway */
-.cave-door::after {
-  content: "";
-  position: absolute;
-  left: 6%;
-  right: 6%;
-  bottom: -44px;
-  height: 46px;
-  border-radius: 50%;
-  background: radial-gradient(
-    ellipse 62% 72% at 50% 14%,
-    color-mix(in srgb, var(--door-accent, var(--accent)) 46%, transparent) 0%,
-    color-mix(in srgb, var(--door-accent, var(--accent)) 16%, transparent) 48%,
-    transparent 82%
-  );
-  filter: blur(10px);
-  opacity: 0.62;
-  pointer-events: none;
-  transition: opacity 0.35s ease, transform 0.38s ease;
-}
-
-/* Inner recessed stone portal opening */
-.cave-door-frame {
-  position: absolute;
-  inset: 9px 9px 10px;
-  border-radius: 999px 999px 6px 6px;
-  border: 1px solid rgba(255, 255, 255, 0.06);
-  background:
-    radial-gradient(
-      ellipse 80% 68% at 50% 42%,
-      color-mix(in srgb, var(--door-accent, var(--accent)) 28%, rgba(10, 12, 20, 0.4)),
-      rgba(4, 5, 9, 0.95) 78%
-    );
-  box-shadow: inset 0 10px 24px rgba(0, 0, 0, 0.9);
-  pointer-events: none;
-  overflow: hidden;
-  transition: background 0.38s ease, border-color 0.35s ease;
-}
-
-/* Ethereal breathing mist/light inside uncompleted memory portals */
-.cave-door-portal {
-  position: absolute;
-  inset: 0;
-  background:
-    radial-gradient(circle at 50% 40%, color-mix(in srgb, var(--door-accent, var(--accent)) 44%, transparent) 0%, transparent 60%),
-    linear-gradient(180deg, transparent 22%, color-mix(in srgb, var(--door-accent, var(--accent)) 24%, transparent) 100%);
-  opacity: 0.72;
-  transition: opacity 0.35s ease, transform 0.55s ease;
-  animation: cave-portal-breathe 5s ease-in-out infinite;
-}
-
-@keyframes cave-portal-breathe {
-  0%, 100% {
-    opacity: 0.58;
-    transform: scale(1);
-  }
-  50% {
-    opacity: 0.92;
-    transform: scale(1.05);
-  }
-}
-
-.cave-door-content {
-  position: relative;
-  z-index: 2;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.45rem;
-  width: 100%;
-  padding-top: 1.25rem;
-}
-
-.cave-door-emblem {
-  display: grid;
-  place-items: center;
-  width: 3rem;
-  height: 3rem;
-  border-radius: 9999px;
-  border: 1px solid color-mix(in srgb, var(--door-accent, var(--accent)) 45%, rgba(255, 255, 255, 0.14));
-  background: radial-gradient(
-    circle at 38% 30%,
-    color-mix(in srgb, var(--door-accent, var(--accent)) 26%, rgba(16, 17, 26, 0.85)),
-    rgba(6, 7, 12, 0.92)
-  );
-  box-shadow:
-    0 0 22px color-mix(in srgb, var(--door-accent, var(--accent)) 38%, transparent),
-    inset 0 1px 0 rgba(255, 255, 255, 0.16);
-  font-size: 1.45rem;
-  line-height: 1;
-  transition: transform 0.35s ease, box-shadow 0.35s ease;
-}
-
-.cave-door-label {
-  font-family: "Lora", Georgia, serif;
-  font-size: 1rem;
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  color: rgba(244, 242, 250, 0.95);
-  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.95);
-}
-
-.cave-door-status {
-  font-size: 0.63rem;
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
-  padding: 0.18rem 0.55rem;
-  border-radius: 9999px;
-  border: 1px solid color-mix(in srgb, var(--door-accent, var(--accent)) 32%, transparent);
-  background: rgba(5, 6, 11, 0.72);
-  color: color-mix(in srgb, var(--door-accent, var(--accent)) 78%, var(--text));
-  transition: background-color 0.25s ease, color 0.25s ease, border-color 0.25s ease;
-}
-
-/* Interactive hover / focus */
-.cave-door.hub-door:not(:disabled):hover,
-.cave-door.hub-door:not(:disabled):focus-visible {
-  transform: rotateY(calc(var(--door-tilt) * 0.45)) translateY(-7px) scale(calc(var(--door-scale) * 1.03));
-  border-color: var(--door-accent, var(--accent));
-  box-shadow:
-    0 24px 44px rgba(0, 0, 0, 0.88),
-    0 0 30px color-mix(in srgb, var(--door-accent, var(--accent)) 45%, transparent),
-    inset 0 0 24px color-mix(in srgb, var(--door-accent, var(--accent)) 22%, transparent);
-}
-
-.cave-door.hub-door:not(:disabled):hover .cave-door-emblem,
-.cave-door.hub-door:not(:disabled):focus-visible .cave-door-emblem {
-  transform: scale(1.1);
-  box-shadow:
-    0 0 28px color-mix(in srgb, var(--door-accent, var(--accent)) 70%, transparent),
-    inset 0 1px 0 rgba(255, 255, 255, 0.28);
-}
-
-.cave-door.hub-door:not(:disabled):hover .cave-door-portal,
-.cave-door.hub-door:not(:disabled):focus-visible .cave-door-portal {
-  opacity: 1;
-}
-
-.cave-door.hub-door:not(:disabled):hover::after,
-.cave-door.hub-door:not(:disabled):focus-visible::after {
-  opacity: 1;
-  transform: scale(1.18, 1.15);
-}
-
-/* Restored (completed) ancient doorway */
-.cave-door.hub-door.is-completed {
-  cursor: not-allowed;
-  border-color: rgba(255, 255, 255, 0.08);
-  opacity: 0.56;
-  filter: saturate(0.35);
-}
-
-.cave-door.hub-door.is-completed .cave-door-frame {
-  background: radial-gradient(ellipse 75% 60% at 50% 45%, rgba(255, 255, 255, 0.03), rgba(4, 4, 8, 0.96) 76%);
-}
-
-.cave-door.hub-door.is-completed .cave-door-portal {
-  animation: none;
-  opacity: 0.12;
-}
-
-.cave-door.hub-door.is-completed::after {
-  opacity: 0.1;
-}
-
-.cave-door.hub-door.is-completed .cave-door-emblem {
-  box-shadow: none;
-  border-color: rgba(255, 255, 255, 0.1);
-  filter: grayscale(0.75);
-}
-
-.cave-door.hub-door.is-completed .cave-door-status {
-  border-color: rgba(255, 255, 255, 0.12);
-  color: rgba(232, 230, 240, 0.58);
-}
-
-/* ==========================================================================
-   Monumental Central Sealed / Unlocked Final Sanctum Door
-   ========================================================================== */
-
-.cave-final-door.hub-final-door {
-  grid-column: 1 / -1;
-  order: 10;
-  min-height: 225px;
-  border-radius: 999px 999px 12px 12px;
-  padding: 1rem 0.85rem 1.15rem;
+  transition: transform 0.38s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.35s ease, box-shadow 0.4s ease;
 }
 
 @media (min-width: 900px) {
   .cave-final-door.hub-final-door {
     grid-column: auto;
     order: 0;
-    min-height: clamp(285px, 43vh, 395px);
+    min-height: clamp(230px, 34vh, 320px);
+    margin-bottom: 1.5rem;
   }
+
+  .cave-final-door.hub-final-door.is-unlocked {
+    min-height: clamp(285px, 42vh, 385px);
+  }
+}
+
+.cave-final-door .cave-door-frame {
+  position: absolute;
+  inset: 9px 9px 10px;
+  border-radius: 999px 999px 6px 6px;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  background: radial-gradient(ellipse 80% 68% at 50% 42%, color-mix(in srgb, var(--door-accent) 28%, rgba(10, 12, 20, 0.4)), rgba(4, 5, 9, 0.95) 78%);
+  box-shadow: inset 0 10px 24px rgba(0, 0, 0, 0.9);
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.cave-final-door .cave-door-portal {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(circle at 50% 40%, color-mix(in srgb, var(--door-accent) 44%, transparent) 0%, transparent 60%),
+    linear-gradient(180deg, transparent 22%, color-mix(in srgb, var(--door-accent) 24%, transparent) 100%);
+  opacity: 0.72;
+  animation: cave-portal-breathe 5s ease-in-out infinite;
+}
+
+@keyframes cave-portal-breathe {
+  0%, 100% { opacity: 0.58; transform: scale(1); }
+  50% { opacity: 0.92; transform: scale(1.05); }
+}
+
+.cave-final-door .cave-door-content {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.4rem;
+  width: 100%;
+  padding-top: 1rem;
+}
+
+.cave-final-door .cave-door-emblem {
+  display: grid;
+  place-items: center;
+  width: 2.6rem;
+  height: 2.6rem;
+  border-radius: 9999px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(8, 9, 16, 0.85);
+  font-size: 1.15rem;
+  line-height: 1;
+}
+
+.cave-final-door .cave-door-label {
+  font-family: "Lora", Georgia, serif;
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: rgba(244, 242, 250, 0.88);
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.95);
+}
+
+.cave-final-door .cave-door-status {
+  font-size: 0.6rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  padding: 0.16rem 0.5rem;
+  border-radius: 9999px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(5, 6, 11, 0.72);
+  color: rgba(232, 230, 244, 0.78);
+}
+
+.cave-final-door.is-unlocked:hover,
+.cave-final-door.is-unlocked:focus-visible {
+  transform: translateY(-6px) scale(1.03);
+  border-color: #ffffff;
 }
 
 .cave-final-door.is-sealed {
@@ -925,7 +1349,7 @@ main.hub-screen.title-screen {
 }
 
 /* Harmonize with cursor candlelight overlay */
-body.has-candlelight .cave-door.hub-door:not(:disabled) {
+body.has-candlelight .cave-final-door.hub-final-door:not(:disabled) {
   border-color: color-mix(in srgb, var(--door-accent, var(--accent)) 46%, rgba(110, 115, 140, 0.28));
 }
 
@@ -938,8 +1362,12 @@ body.has-candlelight .cave-door.hub-door:not(:disabled) {
   .cave-world-fore,
   .cave-world-glow,
   .cave-arch-gallery,
-  .cave-door.hub-door,
-  .cave-door-emblem,
+  .ancient-door.hub-door,
+  .ancient-door-aura,
+  .ancient-door-arch,
+  .ancient-door-reflection,
+  .ancient-door-plate,
+  .cave-final-door.hub-final-door,
   .cave-door-portal,
   .cave-title-start {
     transition: none;
@@ -948,16 +1376,27 @@ body.has-candlelight .cave-door.hub-door:not(:disabled) {
   .cave-world-fog--back,
   .cave-world-fog--front,
   .cave-mote,
-  .cave-door-portal {
+  .cave-door-portal,
+  .door-svg-glow,
+  .door-ship-hatch,
+  .door-water-drop,
+  .door-hospital-flicker,
+  .door-mist,
+  .door-gold-spark,
+  .door-gold-page,
+  .door-train-shadow,
+  .door-train-mist,
+  .ancient-door-reflection--ship {
     animation: none;
   }
 
-  .cave-motes {
+  .cave-motes,
+  .door-atmosphere {
     display: none;
   }
 
-  .cave-door.hub-door:not(:disabled):hover,
-  .cave-door.hub-door:not(:disabled):focus-visible {
+  .ancient-door.hub-door:not(:disabled):hover,
+  .ancient-door.hub-door:not(:disabled):focus-visible {
     transform: rotateY(var(--door-tilt)) scale(var(--door-scale));
   }
 }
@@ -966,8 +1405,12 @@ body[data-reduced-motion="true"] .cave-world-bg,
 body[data-reduced-motion="true"] .cave-world-fore,
 body[data-reduced-motion="true"] .cave-world-glow,
 body[data-reduced-motion="true"] .cave-arch-gallery,
-body[data-reduced-motion="true"] .cave-door.hub-door,
-body[data-reduced-motion="true"] .cave-door-emblem,
+body[data-reduced-motion="true"] .ancient-door.hub-door,
+body[data-reduced-motion="true"] .ancient-door-aura,
+body[data-reduced-motion="true"] .ancient-door-arch,
+body[data-reduced-motion="true"] .ancient-door-reflection,
+body[data-reduced-motion="true"] .ancient-door-plate,
+body[data-reduced-motion="true"] .cave-final-door.hub-final-door,
 body[data-reduced-motion="true"] .cave-door-portal,
 body[data-reduced-motion="true"] .cave-title-start {
   transition: none;
@@ -976,15 +1419,26 @@ body[data-reduced-motion="true"] .cave-title-start {
 body[data-reduced-motion="true"] .cave-world-fog--back,
 body[data-reduced-motion="true"] .cave-world-fog--front,
 body[data-reduced-motion="true"] .cave-mote,
-body[data-reduced-motion="true"] .cave-door-portal {
+body[data-reduced-motion="true"] .cave-door-portal,
+body[data-reduced-motion="true"] .door-svg-glow,
+body[data-reduced-motion="true"] .door-ship-hatch,
+body[data-reduced-motion="true"] .door-water-drop,
+body[data-reduced-motion="true"] .door-hospital-flicker,
+body[data-reduced-motion="true"] .door-mist,
+body[data-reduced-motion="true"] .door-gold-spark,
+body[data-reduced-motion="true"] .door-gold-page,
+body[data-reduced-motion="true"] .door-train-shadow,
+body[data-reduced-motion="true"] .door-train-mist,
+body[data-reduced-motion="true"] .ancient-door-reflection--ship {
   animation: none;
 }
 
-body[data-reduced-motion="true"] .cave-motes {
+body[data-reduced-motion="true"] .cave-motes,
+body[data-reduced-motion="true"] .door-atmosphere {
   display: none;
 }
 
-body[data-reduced-motion="true"] .cave-door.hub-door:not(:disabled):hover,
-body[data-reduced-motion="true"] .cave-door.hub-door:not(:disabled):focus-visible {
+body[data-reduced-motion="true"] .ancient-door.hub-door:not(:disabled):hover,
+body[data-reduced-motion="true"] .ancient-door.hub-door:not(:disabled):focus-visible {
   transform: rotateY(var(--door-tilt)) scale(var(--door-scale));
 }

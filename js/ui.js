@@ -1,6 +1,7 @@
 import { EFFECTS, HOLD_SPEND_MS, MAX_LOOPS, NOTE_MAX_CHARS } from "./config.js";
 import { ENDINGS, FINAL } from "./data/endings.js";
 import { attachHoldToSpend } from "./effects/holdToSpend.js";
+import { isDoorAudioEnabled, setDoorAudioEnabled, unlockDoorAudio } from "./effects/doorAudio.js";
 import { buildPolaroidCardContent } from "./effects/polaroidCards.js";
 import { appendStoryText } from "./effects/storyForgets.js";
 import { attachCaveParallax, createCaveWorld, createHubDoors } from "./hub.js";
@@ -353,8 +354,24 @@ export function renderHub(
   progressText.textContent = `${state.completed.length} / ${settings.length} restored`;
   progressPill.append(dots, progressText);
 
+  const soundBtn = document.createElement("button");
+  soundBtn.type = "button";
+  soundBtn.className = "cave-sound-toggle";
+  soundBtn.dataset.soundToggle = "true";
+  const syncSoundLabel = enabled => {
+    soundBtn.setAttribute("aria-pressed", String(enabled));
+    soundBtn.textContent = enabled ? "Sound: On" : "Sound: Off";
+  };
+  syncSoundLabel(isDoorAudioEnabled());
+  soundBtn.addEventListener("click", () => {
+    const next = setDoorAudioEnabled(!isDoorAudioEnabled());
+    syncSoundLabel(next);
+  });
+
   const loopLabel = createLoopCounterLabel(state.loop);
-  meta.append(progressPill, loopLabel);
+  meta.append(soundBtn, progressPill, loopLabel);
+
+  main.addEventListener("pointerdown", unlockDoorAudio, { once: true });
 
   header.append(titleGroup, meta);
   shell.append(header);
