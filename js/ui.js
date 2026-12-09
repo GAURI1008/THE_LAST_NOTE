@@ -383,9 +383,13 @@ export function renderHub(
       finalUnlocked,
       onEnterSetting,
       onEnterFinal,
-      onThemeChange: theme => {
+      onThemeChange: (theme, focusCoords) => {
         if (theme) {
           main.dataset.activeTheme = theme;
+          if (focusCoords) {
+            main.style.setProperty("--focus-x", focusCoords.fx);
+            main.style.setProperty("--focus-y", focusCoords.fy);
+          }
         } else {
           delete main.dataset.activeTheme;
         }
@@ -446,6 +450,7 @@ export function renderScene(
 ) {
   container.replaceChildren();
   const { main, card } = createLayout();
+  main.classList.add("scene-enter-fade");
 
   const header = document.createElement("header");
   header.className = "flex items-center justify-between text-sm uppercase tracking-wider opacity-75";
@@ -716,6 +721,7 @@ export function renderNote(container, setting, state, previousNote, onSubmit) {
 export function renderFinal(container, state, onChooseEnding) {
   container.replaceChildren();
   const { main, card } = createLayout();
+  main.classList.add("scene-enter-fade");
 
   const header = document.createElement("header");
   header.className = "text-sm uppercase tracking-wider opacity-75";
