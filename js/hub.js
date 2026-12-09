@@ -290,10 +290,10 @@ function deriveDoorSubtitle(intro = "") {
 }
 
 const THEME_ACCENTS = {
-  ship: "#38bdf8",
-  hospital: "#6ee7b7",
-  library: "#f5b942",
-  train: "#c084fc"
+  ship: "#3d7ea6",
+  hospital: "#95b8a8",
+  library: "#c8a252",
+  train: "#9478b5"
 };
 
 const MOTE_SEEDS = [
@@ -1250,6 +1250,12 @@ function createMemoryArchway({ setting, slotIndex, isCompleted, onEnterSetting, 
       onLeave();
     };
 
+    door.addEventListener("pointerdown", event => {
+      // Touch feedback: illuminate the cave toward the tapped door before entry
+      if (event.pointerType === "touch") {
+        handleInspect();
+      }
+    });
     door.addEventListener("click", () => {
       if (isDoorTransitionActive()) return;
       onEnterSetting(setting.id, door, setting.theme);
@@ -1432,10 +1438,10 @@ function createFloorLightStreams() {
   });
 
   const streams = [
-    { theme: "ship", color: "#38bdf8", d: "M95,40 Q180,175 500,56" },
-    { theme: "hospital", color: "#6ee7b7", d: "M295,46 Q365,148 500,56" },
-    { theme: "library", color: "#f5b942", d: "M705,46 Q635,148 500,56" },
-    { theme: "train", color: "#c084fc", d: "M905,40 Q820,175 500,56" }
+    { theme: "ship", color: "#3d7ea6", d: "M95,40 Q180,175 500,56" },
+    { theme: "hospital", color: "#95b8a8", d: "M295,46 Q365,148 500,56" },
+    { theme: "library", color: "#c8a252", d: "M705,46 Q635,148 500,56" },
+    { theme: "train", color: "#9478b5", d: "M905,40 Q820,175 500,56" }
   ];
 
   for (const s of streams) {

@@ -297,10 +297,10 @@ export function renderTitle(
 }
 
 const HUB_THEME_COLORS = {
-  ship: "#38bdf8",
-  hospital: "#6ee7b7",
-  library: "#f5b942",
-  train: "#c084fc"
+  ship: "#3d7ea6",
+  hospital: "#95b8a8",
+  library: "#c8a252",
+  train: "#9478b5"
 };
 
 export function renderHub(
@@ -534,6 +534,7 @@ export function renderScene(
   header.className = "flex items-center justify-between text-sm uppercase tracking-wider opacity-75";
 
   const title = document.createElement("span");
+  title.className = "font-display tracking-widest";
   title.textContent = `${setting.door.icon} ${setting.title}`;
 
   const progress = document.createElement("span");
@@ -776,6 +777,7 @@ export function renderNote(container, setting, state, previousNote, onSubmit) {
   header.className = "flex items-center justify-between text-sm uppercase tracking-wider opacity-75";
 
   const title = document.createElement("span");
+  title.className = "font-display tracking-widest";
   title.textContent = `${setting.door.icon} ${setting.title}`;
 
   const loopLabel = createLoopCounterLabel(state.loop);
@@ -843,7 +845,7 @@ export function renderEnding(container, state, onPlayAgain) {
   card.append(header);
 
   const title = document.createElement("h1");
-  title.className = "font-story text-3xl font-semibold";
+  title.className = "font-display text-3xl font-medium tracking-wide";
   title.dataset.endingPart = "title";
   title.textContent = endingData.title;
   card.append(title);
@@ -881,7 +883,7 @@ export function renderEnding(container, state, onPlayAgain) {
   const playAgainBtn = document.createElement("button");
   playAgainBtn.type = "button";
   playAgainBtn.dataset.endingPart = "actions";
-  playAgainBtn.className = "px-6 py-3 rounded-lg border border-current/40 hover:border-current/80 transition font-medium";
+  playAgainBtn.className = "font-display tracking-widest uppercase text-xs px-6 py-3 rounded-sm border border-current/25 hover:border-current/60 transition";
   playAgainBtn.textContent = "Play again";
   playAgainBtn.addEventListener("click", onPlayAgain);
   card.append(playAgainBtn);
