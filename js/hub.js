@@ -1,6 +1,9 @@
 import {
   playDoorTransitionSound,
   playFinalUnlockSequenceSound,
+  playStoneMovementSound,
+  playWaterDropletSound,
+  startCaveAmbience,
   startDoorAmbience,
   stopDoorAmbience
 } from "./effects/doorAudio.js";
@@ -11,6 +14,10 @@ const DOOR_TRANSITION_REDUCED_MS = 180;
 
 let activeTransitionTimers = [];
 let hasPlayedFinalUnlockSequence = false;
+
+let activeOpeningTimers = [];
+let activeOpeningCleanup = null;
+let hasPlayedHubOpening = false;
 
 export function isDoorTransitionActive() {
   return activeTransitionTimers.length > 0;
@@ -25,6 +32,239 @@ export function cancelDoorTransition() {
 
 export function resetFinalUnlockSequence() {
   hasPlayedFinalUnlockSequence = false;
+}
+
+export function isHubOpeningActive() {
+  return activeOpeningCleanup !== null;
+}
+
+export function cancelHubOpeningSequence() {
+  for (const timerId of activeOpeningTimers) {
+    clearTimeout(timerId);
+  }
+  activeOpeningTimers = [];
+  if (activeOpeningCleanup) {
+    const cleanup = activeOpeningCleanup;
+    activeOpeningCleanup = null;
+    cleanup();
+  }
+}
+
+export function resetHubOpeningSequence() {
+  cancelHubOpeningSequence();
+  hasPlayedHubOpening = false;
+}
+
+/**
+ * Uses existing game state to decide whether the cinematic Hub opening should play:
+ * only on a fresh Loop 1 entry with no completed doors, no notes, and no spent memories.
+ */
+export function shouldPlayHubOpening(state) {
+  if (hasPlayedHubOpening || !state) return false;
+  const isFreshRun = state.loop === 1
+    && Array.isArray(state.completed) && state.completed.length === 0
+    && Array.isArray(state.notes) && state.notes.length === 0
+    && Array.isArray(state.memories) && state.memories.every(memory => !memory.spent);
+  return isFreshRun;
+}
+
+function scheduleOpeningStep(fn, delayMs) {
+  const id = setTimeout(() => {
+    activeOpeningTimers = activeOpeningTimers.filter(item => item !== id);
+    fn();
+  }, delayMs);
+  activeOpeningTimers.push(id);
+  return id;
+}
+
+/**
+ * Runs the 10-second cinematic Hub introduction on a fresh game entry:
+ * 0-2s: near darkness + faint water droplet + no visible menu buttons
+ * 2-4s: cave reveals, fog & particles emerge, camera settles
+ * 4-6s: four memory doors illuminate sequentially (blue, green, gold, purple)
+ * 6-8s: serif lines ("You have been here before." / "But what did you leave behind?")
+ * 8-10s: "CHOOSE A MEMORY TO ENTER" and full player control
+ */
+export function startHubOpeningSequence(hubMain, { state, onComplete } = {}) {
+  if (!hubMain || !shouldPlayHubOpening(state)) {
+    return false;
+  }
+
+  hasPlayedHubOpening = true;
+
+  // Respect reduced-motion preferences: skip animation and give immediate full control.
+  if (isMotionReduced()) {
+    startCaveAmbience();
+    onComplete?.();
+    return false;
+  }
+
+  cancelHubOpeningSequence();
+
+  hubMain.classList.add("is-opening-intro");
+  hubMain.dataset.openingPhase = "darkness";
+  document.body?.classList.add("is-hub-opening");
+
+  const veil = document.createElement("div");
+  veil.className = "cave-opening-veil";
+  veil.setAttribute("aria-hidden", "true");
+
+  const captionLayer = document.createElement("div");
+  captionLayer.className = "cave-opening-captions";
+  captionLayer.setAttribute("aria-live", "polite");
+
+  const lineOne = document.createElement("p");
+  lineOne.className = "cave-opening-line cave-opening-line--first";
+  lineOne.textContent = "You have been here before.";
+
+  const lineTwo = document.createElement("p");
+  lineTwo.className = "cave-opening-line cave-opening-line--second";
+  lineTwo.textContent = "But what did you leave behind?";
+
+  const promptLine = document.createElement("p");
+  promptLine.className = "cave-opening-prompt";
+  promptLine.textContent = "CHOOSE A MEMORY TO ENTER";
+
+  captionLayer.append(lineOne, lineTwo, promptLine);
+
+  const skipBtn = document.createElement("button");
+  skipBtn.type = "button";
+  skipBtn.className = "cave-opening-skip";
+  skipBtn.dataset.openingSkip = "true";
+  skipBtn.textContent = "Skip intro";
+
+  hubMain.append(veil, captionLayer, skipBtn);
+
+  const memoryDoors = ["ship", "hospital", "library", "train"]
+    .map(theme => hubMain.querySelector(`.ancient-door--${theme}`))
+    .filter(Boolean);
+
+  let finished = false;
+
+  const finishIntro = () => {
+    if (finished) return;
+    finished = true;
+
+    for (const timerId of activeOpeningTimers) {
+      clearTimeout(timerId);
+    }
+    activeOpeningTimers = [];
+    activeOpeningCleanup = null;
+
+    document.removeEventListener("keydown", handleSkipKey);
+    document.body?.classList.remove("is-hub-opening");
+    hubMain.classList.remove("is-opening-intro", "is-opening-control-ready");
+    delete hubMain.dataset.openingPhase;
+    delete hubMain.dataset.openingTheme;
+    for (const door of memoryDoors) {
+      door.classList.remove("is-opening-lit");
+    }
+    veil.remove();
+    captionLayer.remove();
+    skipBtn.remove();
+    startCaveAmbience();
+    onComplete?.();
+  };
+
+  const handleSkipKey = event => {
+    if (event.key === "Escape" || event.key === " " || event.key === "Enter") {
+      event.preventDefault();
+      finishIntro();
+    }
+  };
+
+  skipBtn.addEventListener("click", finishIntro);
+  document.addEventListener("keydown", handleSkipKey);
+
+  activeOpeningCleanup = () => {
+    finished = true;
+    document.removeEventListener("keydown", handleSkipKey);
+    document.body?.classList.remove("is-hub-opening");
+    hubMain.classList.remove("is-opening-intro", "is-opening-control-ready");
+    delete hubMain.dataset.openingPhase;
+    delete hubMain.dataset.openingTheme;
+    for (const door of memoryDoors) {
+      door.classList.remove("is-opening-lit");
+    }
+    veil.remove();
+    captionLayer.remove();
+    skipBtn.remove();
+  };
+
+  // 0–2s: Nearly complete darkness + faint water-droplet sound, zero menu buttons.
+  scheduleOpeningStep(() => {
+    if (!hubMain.isConnected) return;
+    playWaterDropletSound(0.28);
+  }, 450);
+
+  scheduleOpeningStep(() => {
+    if (!hubMain.isConnected) return;
+    playWaterDropletSound(0.14);
+  }, 1450);
+
+  // 2–4s: Cave becomes visible, fog & particles emerge, camera settles into position.
+  scheduleOpeningStep(() => {
+    if (!hubMain.isConnected) return;
+    hubMain.dataset.openingPhase = "reveal";
+    skipBtn.classList.add("is-visible");
+    startCaveAmbience();
+    playStoneMovementSound(0.11);
+  }, 2000);
+
+  // 4–6s: Four doors illuminate one after another (blue, green, gold, purple).
+  scheduleOpeningStep(() => {
+    if (!hubMain.isConnected) return;
+    hubMain.dataset.openingPhase = "doors";
+  }, 4000);
+
+  const doorThemes = ["ship", "hospital", "library", "train"];
+  doorThemes.forEach((theme, idx) => {
+    scheduleOpeningStep(() => {
+      if (!hubMain.isConnected) return;
+      const door = hubMain.querySelector(`.ancient-door--${theme}`);
+      if (door) door.classList.add("is-opening-lit");
+      hubMain.dataset.openingTheme = theme;
+    }, 4100 + idx * 450);
+  });
+
+  // 6–8s: Display serif lines one after another.
+  scheduleOpeningStep(() => {
+    if (!hubMain.isConnected) return;
+    hubMain.dataset.openingPhase = "text";
+    delete hubMain.dataset.openingTheme;
+    lineOne.classList.add("is-visible");
+  }, 6000);
+
+  scheduleOpeningStep(() => {
+    if (!hubMain.isConnected) return;
+    lineTwo.classList.add("is-visible");
+  }, 7000);
+
+  // 8–10s: Clear previous lines cleanly, then display "CHOOSE A MEMORY TO ENTER" and hand over full control.
+  scheduleOpeningStep(() => {
+    if (!hubMain.isConnected) return;
+    lineOne.classList.add("is-fading");
+    lineTwo.classList.add("is-fading");
+    skipBtn.classList.remove("is-visible");
+  }, 7800);
+
+  scheduleOpeningStep(() => {
+    if (!hubMain.isConnected) return;
+    hubMain.dataset.openingPhase = "prompt";
+    promptLine.classList.add("is-visible");
+  }, 8250);
+
+  scheduleOpeningStep(() => {
+    if (!hubMain.isConnected) return;
+    document.body?.classList.remove("is-hub-opening");
+    hubMain.classList.add("is-opening-control-ready");
+  }, 8700);
+
+  scheduleOpeningStep(() => {
+    finishIntro();
+  }, 9950);
+
+  return true;
 }
 
 function scheduleTransitionStep(fn, delayMs) {
@@ -1305,17 +1545,21 @@ function createFinalSanctumDoor({ settings, completedIds, finalUnlocked, onEnter
     finalDoor.addEventListener("mouseenter", () => {
       if (isDoorTransitionActive()) return;
       onInspect("final", finalWhisper, finalDoor);
+      startDoorAmbience("final");
     });
     finalDoor.addEventListener("focus", () => {
       if (isDoorTransitionActive()) return;
       onInspect("final", finalWhisper, finalDoor);
+      startDoorAmbience("final");
     });
     finalDoor.addEventListener("mouseleave", () => {
       if (isDoorTransitionActive()) return;
+      stopDoorAmbience();
       onLeave();
     });
     finalDoor.addEventListener("blur", () => {
       if (isDoorTransitionActive()) return;
+      stopDoorAmbience();
       onLeave();
     });
   }

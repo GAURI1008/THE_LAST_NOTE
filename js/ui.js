@@ -1,7 +1,14 @@
 import { EFFECTS, HOLD_SPEND_MS, MAX_LOOPS, NOTE_MAX_CHARS } from "./config.js";
 import { ENDINGS, FINAL } from "./data/endings.js";
 import { attachHoldToSpend } from "./effects/holdToSpend.js";
-import { isDoorAudioEnabled, setDoorAudioEnabled, unlockDoorAudio } from "./effects/doorAudio.js";
+import {
+  getAudioVolume,
+  isDoorAudioEnabled,
+  setAudioVolume,
+  setDoorAudioEnabled,
+  startCaveAmbience,
+  unlockDoorAudio
+} from "./effects/doorAudio.js";
 import { buildPolaroidCardContent } from "./effects/polaroidCards.js";
 import { appendStoryText } from "./effects/storyForgets.js";
 import {
@@ -10,7 +17,8 @@ import {
   createCaveMemoryInventory,
   createCaveStoneNote,
   createCaveWorld,
-  createHubDoors
+  createHubDoors,
+  startHubOpeningSequence
 } from "./hub.js";
 import { createNoteEditor } from "./notes.js";
 
@@ -366,24 +374,64 @@ export function renderHub(
   progressText.textContent = `${state.completed.length} / ${settings.length} restored`;
   progressPill.append(dots, progressText);
 
+  const audioControls = document.createElement("div");
+  audioControls.className = "cave-audio-controls";
+  audioControls.setAttribute("role", "group");
+  audioControls.setAttribute("aria-label", "Audio controls");
+
   const soundBtn = document.createElement("button");
   soundBtn.type = "button";
   soundBtn.className = "cave-sound-toggle";
   soundBtn.dataset.soundToggle = "true";
-  const syncSoundLabel = enabled => {
+
+  const volumeSlider = document.createElement("input");
+  volumeSlider.type = "range";
+  volumeSlider.className = "cave-volume-slider";
+  volumeSlider.dataset.soundVolume = "true";
+  volumeSlider.min = "0";
+  volumeSlider.max = "100";
+  volumeSlider.step = "5";
+  volumeSlider.setAttribute("aria-label", "Sound volume");
+
+  const syncAudioControls = (enabled, volume) => {
+    const pct = Math.round(volume * 100);
     soundBtn.setAttribute("aria-pressed", String(enabled));
-    soundBtn.textContent = enabled ? "Sound: On" : "Sound: Off";
+    soundBtn.setAttribute("aria-label", enabled ? "Mute sound" : "Unmute sound");
+    soundBtn.textContent = enabled ? "🔊 Sound" : "🔇 Muted";
+    volumeSlider.value = String(enabled ? pct : 0);
+    volumeSlider.setAttribute("aria-valuetext", enabled ? `${pct}%` : "Muted");
+    audioControls.classList.toggle("is-muted", !enabled);
   };
-  syncSoundLabel(isDoorAudioEnabled());
+
+  syncAudioControls(isDoorAudioEnabled(), getAudioVolume());
+
   soundBtn.addEventListener("click", () => {
+    unlockDoorAudio();
     const next = setDoorAudioEnabled(!isDoorAudioEnabled());
-    syncSoundLabel(next);
+    if (next && getAudioVolume() === 0) {
+      setAudioVolume(0.45);
+    }
+    syncAudioControls(next, getAudioVolume());
   });
 
+  volumeSlider.addEventListener("input", () => {
+    unlockDoorAudio();
+    const raw = Number(volumeSlider.value) / 100;
+    const clamped = setAudioVolume(raw);
+    const shouldEnable = clamped > 0;
+    if (isDoorAudioEnabled() !== shouldEnable) {
+      setDoorAudioEnabled(shouldEnable);
+    }
+    syncAudioControls(isDoorAudioEnabled(), clamped);
+  });
+
+  audioControls.append(soundBtn, volumeSlider);
+
   const loopLabel = createLoopCounterLabel(state.loop);
-  meta.append(soundBtn, progressPill, loopLabel);
+  meta.append(audioControls, progressPill, loopLabel);
 
   main.addEventListener("pointerdown", unlockDoorAudio, { once: true });
+  main.addEventListener("keydown", unlockDoorAudio, { once: true });
 
   header.append(titleGroup, meta);
   shell.append(header);
@@ -436,6 +484,11 @@ export function renderHub(
 
   main.append(shell);
   container.append(main);
+
+  const startedOpening = startHubOpeningSequence(main, { state });
+  if (!startedOpening) {
+    startCaveAmbience();
+  }
 }
 
 function createHoldProgressRing() {
