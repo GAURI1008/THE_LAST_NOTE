@@ -431,3 +431,146 @@ export function stopDoorAmbience() {
   activeDoor = null;
   current.stop();
 }
+
+/**
+ * Plays a one-shot cinematic transition sound when stepping through a doorway.
+ * Self-cleans all audio nodes after completion.
+ */
+export function playDoorTransitionSound(theme) {
+  if (!soundEnabled) return;
+  const ctx = ensureAudioContext();
+  if (!ctx || ctx.state !== "running") return;
+
+  const now = ctx.currentTime;
+  const master = ctx.createGain();
+  master.gain.setValueAtTime(0.0001, now);
+  master.gain.linearRampToValueAtTime(0.42, now + 0.08);
+  master.gain.exponentialRampToValueAtTime(0.0001, now + 1.35);
+  master.connect(ctx.destination);
+
+  if (theme === "ship") {
+    // Heavy steel bulkhead unlatch + deep ocean sub-swell
+    const clang = ctx.createOscillator();
+    clang.type = "sawtooth";
+    clang.frequency.setValueAtTime(165, now);
+    clang.frequency.exponentialRampToValueAtTime(64, now + 0.55);
+    const bp = ctx.createBiquadFilter();
+    bp.type = "bandpass";
+    bp.frequency.value = 340;
+    bp.Q.value = 6;
+    const cGain = ctx.createGain();
+    cGain.gain.setValueAtTime(0.45, now);
+    cGain.gain.exponentialRampToValueAtTime(0.001, now + 0.65);
+    clang.connect(bp);
+    bp.connect(cGain);
+    cGain.connect(master);
+    clang.start(now);
+    clang.stop(now + 0.7);
+
+    const rush = createLoopingNoise(ctx);
+    const lp = ctx.createBiquadFilter();
+    lp.type = "lowpass";
+    lp.frequency.setValueAtTime(160, now);
+    lp.frequency.exponentialRampToValueAtTime(620, now + 0.7);
+    lp.frequency.exponentialRampToValueAtTime(140, now + 1.3);
+    rush.connect(lp);
+    lp.connect(master);
+    rush.start(now);
+    rush.stop(now + 1.35);
+  } else if (theme === "hospital") {
+    // Swinging door air whoosh + eerie pale fluorescent resonance
+    const whoosh = createLoopingNoise(ctx);
+    const bp = ctx.createBiquadFilter();
+    bp.type = "bandpass";
+    bp.frequency.setValueAtTime(320, now);
+    bp.frequency.exponentialRampToValueAtTime(980, now + 0.45);
+    bp.frequency.exponentialRampToValueAtTime(260, now + 1.1);
+    bp.Q.value = 1.6;
+    whoosh.connect(bp);
+    bp.connect(master);
+    whoosh.start(now);
+    whoosh.stop(now + 1.2);
+
+    [240, 482].forEach((freq, idx) => {
+      const osc = ctx.createOscillator();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(freq, now);
+      const g = ctx.createGain();
+      g.gain.value = idx === 0 ? 0.14 : 0.08;
+      osc.connect(g);
+      g.connect(master);
+      osc.start(now);
+      osc.stop(now + 1.25);
+    });
+  } else if (theme === "library") {
+    // Ancient oak door opening + warm ascending antique-gold harmonic shimmer
+    const notes = [220, 277.18, 329.63, 440, 554.37];
+    notes.forEach((freq, idx) => {
+      const osc = ctx.createOscillator();
+      osc.type = "triangle";
+      const start = now + idx * 0.06;
+      osc.frequency.setValueAtTime(freq, start);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, start);
+      g.gain.linearRampToValueAtTime(0.11, start + 0.16);
+      g.gain.exponentialRampToValueAtTime(0.0001, start + 1.05);
+      osc.connect(g);
+      g.connect(master);
+      osc.start(start);
+      osc.stop(start + 1.1);
+    });
+  } else if (theme === "train") {
+    // Pneumatic carriage door hiss + dusk violet chord swell
+    const hiss = createLoopingNoise(ctx);
+    const hp = ctx.createBiquadFilter();
+    hp.type = "highpass";
+    hp.frequency.setValueAtTime(1400, now);
+    hp.frequency.exponentialRampToValueAtTime(600, now + 0.65);
+    const hGain = ctx.createGain();
+    hGain.gain.setValueAtTime(0.32, now);
+    hGain.gain.exponentialRampToValueAtTime(0.001, now + 0.72);
+    hiss.connect(hp);
+    hp.connect(hGain);
+    hGain.connect(master);
+    hiss.start(now);
+    hiss.stop(now + 0.75);
+
+    [233.08, 311.13, 369.99].forEach(freq => {
+      const osc = ctx.createOscillator();
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(freq, now + 0.08);
+      osc.frequency.linearRampToValueAtTime(freq * 1.015, now + 1.2);
+      const lp = ctx.createBiquadFilter();
+      lp.type = "lowpass";
+      lp.frequency.value = 740;
+      const g = ctx.createGain();
+      g.gain.value = 0.12;
+      osc.connect(lp);
+      lp.connect(g);
+      g.connect(master);
+      osc.start(now + 0.08);
+      osc.stop(now + 1.25);
+    });
+  } else {
+    // Final sanctum: deep ethereal stone unsealing
+    [146.83, 220, 293.66, 440].forEach(freq => {
+      const osc = ctx.createOscillator();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(freq, now);
+      const g = ctx.createGain();
+      g.gain.value = 0.11;
+      osc.connect(g);
+      g.connect(master);
+      osc.start(now);
+      osc.stop(now + 1.3);
+    });
+  }
+
+  setTimeout(() => {
+    try {
+      master.disconnect();
+    } catch {
+      // Already disconnected.
+    }
+  }, 1500);
+}

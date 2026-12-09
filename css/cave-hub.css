@@ -84,8 +84,15 @@ body.has-candle-bar main.hub-screen {
   background-position: center 54%;
   background-repeat: no-repeat;
   transform: translate3d(var(--px), var(--py), 0) scale(1.02);
-  transition: transform 0.28s ease-out;
-  will-change: transform;
+  filter: brightness(1);
+  transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1), filter 0.5s ease;
+  will-change: transform, filter;
+}
+
+/* Subtle cave wall brightening & environmental lean when hovering a door */
+main.hub-screen[data-active-theme] .cave-world-bg {
+  filter: brightness(1.09);
+  transform: translate3d(var(--px), var(--py), 0) scale(1.032);
 }
 
 /* Ambient lighting reacting to the active doorway */
@@ -105,6 +112,34 @@ body.has-candle-bar main.hub-screen {
     ),
     radial-gradient(ellipse 95% 90% at 50% 46%, transparent 52%, rgba(2, 2, 6, 0.72) 100%);
   transition: background 0.55s ease;
+}
+
+/* Localized cave-wall illumination directly behind the hovered doorway */
+.cave-world-wall-light {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  mix-blend-mode: screen;
+  background: radial-gradient(
+    ellipse 26% 36% at var(--focus-x, 50%) var(--focus-y, 48%),
+    color-mix(in srgb, var(--cave-glow) 38%, rgba(255, 255, 255, 0.14)) 0%,
+    color-mix(in srgb, var(--cave-glow) 14%, transparent) 48%,
+    transparent 76%
+  );
+  transition: opacity 0.48s ease, transform 0.55s ease;
+}
+
+main.hub-screen[data-active-theme] .cave-world-wall-light {
+  opacity: 1;
+}
+
+main.hub-screen[data-active-theme] .cave-world-fog--back {
+  animation-duration: 15s;
+}
+
+main.hub-screen[data-active-theme] .cave-world-fog--front {
+  animation-duration: 11s;
 }
 
 /* Two slow-drifting volumetric fog layers hugging the wet cave floor */
@@ -638,6 +673,28 @@ main.hub-screen.title-screen {
     0 2px 12px rgba(0, 0, 0, 0.98),
     0 0 18px color-mix(in srgb, var(--door-accent) 55%, transparent);
   white-space: nowrap;
+}
+
+.ancient-door-subtitle {
+  max-width: 14rem;
+  font-family: "Lora", Georgia, serif;
+  font-style: italic;
+  font-size: 0.68rem;
+  line-height: 1.28;
+  color: rgba(236, 234, 246, 0.86);
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.98);
+  opacity: 0;
+  max-height: 0;
+  overflow: hidden;
+  transform: translateY(-2px);
+  transition: opacity 0.3s ease, max-height 0.3s ease, transform 0.3s ease;
+}
+
+.ancient-door.hub-door:not(:disabled):hover .ancient-door-subtitle,
+.ancient-door.hub-door:not(:disabled):focus-visible .ancient-door-subtitle {
+  opacity: 0.92;
+  max-height: 2.8rem;
+  transform: translateY(0);
 }
 
 .ancient-door-status {
@@ -1354,6 +1411,179 @@ body.has-candlelight .cave-final-door.hub-final-door:not(:disabled) {
 }
 
 /* ==========================================================================
+   Cinematic Door Entry Transition (Camera Glide, Door Opening & Fade Veil)
+   ========================================================================== */
+
+.cave-arch-gallery[data-transitioning="true"] {
+  pointer-events: none;
+}
+
+.cave-stage {
+  transition: transform 0.92s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+
+.cave-hub-header,
+.cave-whisper-bar,
+.cave-lower-grid {
+  transition: opacity 0.45s ease;
+}
+
+/* Fade out surrounding UI and push camera gently toward the selected doorway */
+main.hub-screen.is-entering-door .cave-hub-header,
+main.hub-screen.is-entering-door .cave-whisper-bar,
+main.hub-screen.is-entering-door .cave-lower-grid,
+main.hub-screen.is-entering-door [data-utility-bar="true"] {
+  opacity: 0;
+  pointer-events: none;
+}
+
+main.hub-screen.is-entering-door .cave-world-bg {
+  transform: translate3d(calc(var(--cam-tx, 0px) * 0.22), calc(var(--cam-ty, 0px) * 0.22), 0) scale(1.16);
+  filter: brightness(0.68);
+  transition: transform 0.92s cubic-bezier(0.22, 1, 0.36, 1), filter 0.7s ease;
+}
+
+main.hub-screen.is-entering-door .cave-world-fore {
+  transform: translate3d(calc(var(--cam-tx, 0px) * 0.45), calc(var(--cam-ty, 0px) * 0.35), 0) scale(1.14);
+  opacity: 0.4;
+  transition: transform 0.92s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.7s ease;
+}
+
+main.hub-screen.is-entering-door .cave-stage {
+  transform: translate3d(var(--cam-tx, 0px), var(--cam-ty, 0px), 0) scale(1.36);
+}
+
+/* Non-selected doors gradually fade into darkness */
+main.hub-screen.is-entering-door .hub-door.is-dimmed {
+  opacity: 0.04;
+  filter: brightness(0.14) saturate(0.2);
+  transform: rotateY(var(--door-tilt, 0deg)) scale(0.92);
+  transition: opacity 0.65s ease, filter 0.65s ease, transform 0.65s ease;
+}
+
+/* Selected doorway becomes the bright visual focus */
+main.hub-screen.is-entering-door .hub-door.is-selected {
+  z-index: 10;
+  opacity: 1;
+  transform: rotateY(0deg) translateY(-6px) scale(1.09);
+  transition: transform 0.78s cubic-bezier(0.22, 1, 0.36, 1), filter 0.65s ease;
+}
+
+main.hub-screen.is-entering-door .hub-door.is-selected .ancient-door-aura {
+  opacity: 1;
+  transform: scale(1.42);
+  filter: blur(22px) brightness(1.45);
+}
+
+main.hub-screen.is-entering-door .hub-door.is-selected .ancient-door-arch {
+  filter:
+    drop-shadow(0 0 36px color-mix(in srgb, var(--door-accent) 85%, #ffffff))
+    brightness(1.22);
+}
+
+main.hub-screen.is-entering-door .hub-door.is-selected .door-svg-glow {
+  filter: brightness(1.75);
+}
+
+main.hub-screen.is-entering-door .hub-door.is-selected .ancient-door-plate {
+  opacity: 0;
+  transition: opacity 0.35s ease;
+}
+
+/* Bespoke door-opening leaf animations */
+.door-ship-hatch,
+.door-hosp-leaf,
+.door-lib-leaf,
+.door-train-leaf {
+  transition: transform 0.72s cubic-bezier(0.25, 0.85, 0.3, 1), opacity 0.65s ease;
+}
+
+.door-hosp-leaf--left {
+  transform-origin: 28px 180px;
+}
+
+.door-hosp-leaf--right {
+  transform-origin: 172px 180px;
+}
+
+.door-lib-leaf--left {
+  transform-origin: 28px 180px;
+}
+
+.door-lib-leaf--right {
+  transform-origin: 172px 180px;
+}
+
+main.hub-screen.is-entering-door .ancient-door--ship.is-selected .door-ship-hatch {
+  animation: none;
+  transform-origin: 28px 160px;
+  transform: translateX(-14px) scaleX(0.32);
+  opacity: 0.72;
+}
+
+main.hub-screen.is-entering-door .ancient-door--hospital.is-selected .door-hosp-leaf--left {
+  transform: scaleX(0.22);
+  opacity: 0.78;
+}
+
+main.hub-screen.is-entering-door .ancient-door--hospital.is-selected .door-hosp-leaf--right {
+  transform: scaleX(0.22);
+  opacity: 0.78;
+}
+
+main.hub-screen.is-entering-door .ancient-door--library.is-selected .door-lib-leaf--left {
+  transform: scaleX(0.2);
+  opacity: 0.8;
+}
+
+main.hub-screen.is-entering-door .ancient-door--library.is-selected .door-lib-leaf--right {
+  transform: scaleX(0.2);
+  opacity: 0.8;
+}
+
+main.hub-screen.is-entering-door .ancient-door--train.is-selected .door-train-leaf {
+  transform: translateX(74px);
+  opacity: 0.68;
+}
+
+/* Full-screen cinematic luminous-to-dark veil melting into the memory scene */
+.cave-transition-veil {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(
+    circle at 50% 48%,
+    color-mix(in srgb, var(--cave-glow, #8b7cf6) 26%, rgba(8, 9, 15, 0.94)) 0%,
+    rgba(4, 5, 10, 0.98) 68%,
+    #030307 100%
+  );
+  transition: opacity 0.68s cubic-bezier(0.4, 0, 0.2, 1) 0.22s;
+}
+
+.cave-transition-veil.is-active {
+  opacity: 1;
+}
+
+/* Smooth entrance fade for memory scenes & final sanctum (no abrupt screen cut) */
+main.scene-enter-fade {
+  animation: scene-enter-fade-in 0.48s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes scene-enter-fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* ==========================================================================
    Reduced Motion Overrides
    ========================================================================== */
 
@@ -1361,16 +1591,37 @@ body.has-candlelight .cave-final-door.hub-final-door:not(:disabled) {
   .cave-world-bg,
   .cave-world-fore,
   .cave-world-glow,
+  .cave-world-wall-light,
+  .cave-stage,
   .cave-arch-gallery,
   .ancient-door.hub-door,
   .ancient-door-aura,
   .ancient-door-arch,
   .ancient-door-reflection,
   .ancient-door-plate,
+  .ancient-door-subtitle,
   .cave-final-door.hub-final-door,
   .cave-door-portal,
-  .cave-title-start {
+  .cave-title-start,
+  .door-ship-hatch,
+  .door-hosp-leaf,
+  .door-lib-leaf,
+  .door-train-leaf {
     transition: none;
+  }
+
+  .cave-transition-veil {
+    transition: opacity 0.16s ease;
+  }
+
+  main.scene-enter-fade {
+    animation: none;
+  }
+
+  main.hub-screen.is-entering-door .cave-stage,
+  main.hub-screen.is-entering-door .cave-world-bg,
+  main.hub-screen.is-entering-door .cave-world-fore {
+    transform: none;
   }
 
   .cave-world-fog--back,
@@ -1404,16 +1655,37 @@ body.has-candlelight .cave-final-door.hub-final-door:not(:disabled) {
 body[data-reduced-motion="true"] .cave-world-bg,
 body[data-reduced-motion="true"] .cave-world-fore,
 body[data-reduced-motion="true"] .cave-world-glow,
+body[data-reduced-motion="true"] .cave-world-wall-light,
+body[data-reduced-motion="true"] .cave-stage,
 body[data-reduced-motion="true"] .cave-arch-gallery,
 body[data-reduced-motion="true"] .ancient-door.hub-door,
 body[data-reduced-motion="true"] .ancient-door-aura,
 body[data-reduced-motion="true"] .ancient-door-arch,
 body[data-reduced-motion="true"] .ancient-door-reflection,
 body[data-reduced-motion="true"] .ancient-door-plate,
+body[data-reduced-motion="true"] .ancient-door-subtitle,
 body[data-reduced-motion="true"] .cave-final-door.hub-final-door,
 body[data-reduced-motion="true"] .cave-door-portal,
-body[data-reduced-motion="true"] .cave-title-start {
+body[data-reduced-motion="true"] .cave-title-start,
+body[data-reduced-motion="true"] .door-ship-hatch,
+body[data-reduced-motion="true"] .door-hosp-leaf,
+body[data-reduced-motion="true"] .door-lib-leaf,
+body[data-reduced-motion="true"] .door-train-leaf {
   transition: none;
+}
+
+body[data-reduced-motion="true"] .cave-transition-veil {
+  transition: opacity 0.16s ease;
+}
+
+body[data-reduced-motion="true"] main.scene-enter-fade {
+  animation: none;
+}
+
+body[data-reduced-motion="true"] main.hub-screen.is-entering-door .cave-stage,
+body[data-reduced-motion="true"] main.hub-screen.is-entering-door .cave-world-bg,
+body[data-reduced-motion="true"] main.hub-screen.is-entering-door .cave-world-fore {
+  transform: none;
 }
 
 body[data-reduced-motion="true"] .cave-world-fog--back,
