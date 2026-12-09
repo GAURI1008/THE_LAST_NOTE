@@ -1,42 +1,67 @@
 :root,
 body[data-theme="hub"] {
-  --bg: #0b0b12;
-  --text: #e8e6f0;
-  --accent: #8b7cf6;
+  --bg-charcoal: #0e0e10;
+  --bg-stone: #1c1d20;
+  --bg-umber: #221c17;
+  --bg: var(--bg-charcoal);
+  --text: #e6dec8;
+  --text-secondary: #989288;
+  --accent: #c5b698;
+  --color-ship: #3d7ea6;
+  --color-hospital: #95b8a8;
+  --color-library: #c8a252;
+  --color-train: #9478b5;
+  --font-display: "Cinzel", "Times New Roman", Georgia, serif;
+  --font-narrative: "Cormorant Garamond", Georgia, "Times New Roman", serif;
+  --font-note: "Caveat", cursive;
+  --font-ui: system-ui, -apple-system, "Segoe UI", sans-serif;
   --sat: 1;
 }
 
 body[data-theme="ship"] {
-  --bg: #0a2540;
-  --text: #dbeafe;
-  --accent: #38bdf8;
+  --bg: #0b1824;
+  --text: #e6dec8;
+  --text-secondary: #8ea0ad;
+  --accent: #3d7ea6;
 }
 
 body[data-theme="hospital"] {
-  --bg: #0f2a26;
-  --text: #d9f2ea;
-  --accent: #6ee7b7;
+  --bg: #101d19;
+  --text: #e6dec8;
+  --text-secondary: #90a098;
+  --accent: #95b8a8;
 }
 
 body[data-theme="library"] {
-  --bg: #2a1a08;
-  --text: #fdf0d5;
-  --accent: #f5b942;
+  --bg: #1c150c;
+  --text: #e6dec8;
+  --text-secondary: #a19684;
+  --accent: #c8a252;
 }
 
 body[data-theme="train"] {
-  --bg: #1d1233;
-  --text: #eadcff;
-  --accent: #c084fc;
+  --bg: #161120;
+  --text: #e6dec8;
+  --text-secondary: #9a91a4;
+  --accent: #9478b5;
+}
+
+html,
+body {
+  overflow-x: clip;
 }
 
 body {
   background-color: var(--bg);
+  background-image:
+    radial-gradient(ellipse 80% 60% at 50% 0%, color-mix(in srgb, var(--bg-stone) 42%, transparent), transparent 72%),
+    radial-gradient(ellipse 70% 55% at 50% 100%, color-mix(in srgb, var(--bg-umber) 36%, transparent), transparent 75%);
   color: var(--text);
-  font-family: "Inter", system-ui, sans-serif;
-  min-height: 100vh;
+  font-family: var(--font-ui);
+  min-height: 100dvh;
   margin: 0;
   transition: background-color 0.4s ease, color 0.4s ease;
+  -webkit-font-smoothing: antialiased;
 }
 
 /* Colour drain driven by --sat on <body> (1 - 0.7 * spentCount / 6). */
@@ -45,12 +70,20 @@ main {
   transition: filter 0.8s ease;
 }
 
+.font-display {
+  font-family: var(--font-display);
+}
+
 .font-story {
-  font-family: "Lora", Georgia, serif;
+  font-family: var(--font-narrative);
 }
 
 .font-note {
-  font-family: "Caveat", cursive;
+  font-family: var(--font-note);
+}
+
+.text-secondary {
+  color: var(--text-secondary);
 }
 
 button:focus-visible,
@@ -73,19 +106,19 @@ textarea:focus-visible {
 }
 
 .hub-door[data-door-theme="ship"] {
-  --door-accent: #38bdf8;
+  --door-accent: var(--color-ship);
 }
 
 .hub-door[data-door-theme="hospital"] {
-  --door-accent: #6ee7b7;
+  --door-accent: var(--color-hospital);
 }
 
 .hub-door[data-door-theme="library"] {
-  --door-accent: #f5b942;
+  --door-accent: var(--color-library);
 }
 
 .hub-door[data-door-theme="train"] {
-  --door-accent: #c084fc;
+  --door-accent: var(--color-train);
 }
 
 .hub-final-door.is-unlocked {

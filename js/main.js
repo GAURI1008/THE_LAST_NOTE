@@ -3,9 +3,16 @@ import { renderDebugPanel } from "./debug.js";
 import { captureCardSnapshot, clearAshBurst, playAshBurst } from "./effects/ashBurst.js";
 import { clearCandleCounter, renderCandleCounter } from "./effects/candles.js";
 import { clearCandlelight, renderCandlelight } from "./effects/candlelight.js";
-import { stopDoorAmbience, unlockDoorAudio } from "./effects/doorAudio.js";
+import { stopCaveAmbience, stopDoorAmbience, unlockDoorAudio } from "./effects/doorAudio.js";
 import { applyEndingPayoff, clearEndingEffects } from "./effects/endingPayoffs.js";
-import { cancelDoorTransition, isDoorTransitionActive, resetFinalUnlockSequence } from "./hub.js";
+import {
+  cancelDoorTransition,
+  cancelHubOpeningSequence,
+  isDoorTransitionActive,
+  isHubOpeningActive,
+  resetFinalUnlockSequence,
+  resetHubOpeningSequence
+} from "./hub.js";
 import { cancelActiveHold, cancelKeyboardHold, startKeyboardHold } from "./effects/holdToSpend.js";
 import { captureNoteSnapshot, playSealAnimation } from "./effects/sealAnimation.js";
 import {
@@ -182,7 +189,9 @@ function handleToggleQuickSpend() {
 
 function handlePlayAgain() {
   cancelDoorTransition();
+  cancelHubOpeningSequence();
   resetFinalUnlockSequence();
+  resetHubOpeningSequence();
   clearAshBurst();
   startNewGame();
   hasSave = false;
@@ -264,8 +273,7 @@ function handleGlobalKeydown(event) {
   }
 
   if (state.phase === "hub") {
-    if (isDoorTransitionActive()) {
-      event.preventDefault();
+    if (isDoorTransitionActive() || isHubOpeningActive()) {
       return;
     }
     const isNext = event.key === "ArrowRight" || event.key === "ArrowDown";
@@ -318,7 +326,9 @@ function render() {
 
   if (showTitle || state.phase !== "hub") {
     cancelDoorTransition();
+    cancelHubOpeningSequence();
     stopDoorAmbience();
+    stopCaveAmbience();
   }
 
   if (showTitle) {

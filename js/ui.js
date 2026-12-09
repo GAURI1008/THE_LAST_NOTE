@@ -1,10 +1,25 @@
 import { EFFECTS, HOLD_SPEND_MS, MAX_LOOPS, NOTE_MAX_CHARS } from "./config.js";
 import { ENDINGS, FINAL } from "./data/endings.js";
 import { attachHoldToSpend } from "./effects/holdToSpend.js";
-import { isDoorAudioEnabled, setDoorAudioEnabled, unlockDoorAudio } from "./effects/doorAudio.js";
+import {
+  getAudioVolume,
+  isDoorAudioEnabled,
+  setAudioVolume,
+  setDoorAudioEnabled,
+  startCaveAmbience,
+  unlockDoorAudio
+} from "./effects/doorAudio.js";
 import { buildPolaroidCardContent } from "./effects/polaroidCards.js";
 import { appendStoryText } from "./effects/storyForgets.js";
-import { attachCaveParallax, createCaveWorld, createHubDoors } from "./hub.js";
+import {
+  applyCaveMemoryState,
+  attachCaveParallax,
+  createCaveMemoryInventory,
+  createCaveStoneNote,
+  createCaveWorld,
+  createHubDoors,
+  startHubOpeningSequence
+} from "./hub.js";
 import { createNoteEditor } from "./notes.js";
 
 let knownSpentIds = null;
@@ -282,10 +297,10 @@ export function renderTitle(
 }
 
 const HUB_THEME_COLORS = {
-  ship: "#38bdf8",
-  hospital: "#6ee7b7",
-  library: "#f5b942",
-  train: "#c084fc"
+  ship: "#3d7ea6",
+  hospital: "#95b8a8",
+  library: "#c8a252",
+  train: "#9478b5"
 };
 
 export function renderHub(
@@ -310,6 +325,11 @@ export function renderHub(
   ].filter(Boolean).join(" ");
 
   main.append(createCaveWorld());
+  applyCaveMemoryState(main, {
+    memories: state.memories,
+    completedIds: state.completed,
+    totalSettings: settings.length
+  });
   attachCaveParallax(main);
 
   const shell = document.createElement("section");
@@ -354,24 +374,64 @@ export function renderHub(
   progressText.textContent = `${state.completed.length} / ${settings.length} restored`;
   progressPill.append(dots, progressText);
 
+  const audioControls = document.createElement("div");
+  audioControls.className = "cave-audio-controls";
+  audioControls.setAttribute("role", "group");
+  audioControls.setAttribute("aria-label", "Audio controls");
+
   const soundBtn = document.createElement("button");
   soundBtn.type = "button";
   soundBtn.className = "cave-sound-toggle";
   soundBtn.dataset.soundToggle = "true";
-  const syncSoundLabel = enabled => {
+
+  const volumeSlider = document.createElement("input");
+  volumeSlider.type = "range";
+  volumeSlider.className = "cave-volume-slider";
+  volumeSlider.dataset.soundVolume = "true";
+  volumeSlider.min = "0";
+  volumeSlider.max = "100";
+  volumeSlider.step = "5";
+  volumeSlider.setAttribute("aria-label", "Sound volume");
+
+  const syncAudioControls = (enabled, volume) => {
+    const pct = Math.round(volume * 100);
     soundBtn.setAttribute("aria-pressed", String(enabled));
-    soundBtn.textContent = enabled ? "Sound: On" : "Sound: Off";
+    soundBtn.setAttribute("aria-label", enabled ? "Mute sound" : "Unmute sound");
+    soundBtn.textContent = enabled ? "🔊 Sound" : "🔇 Muted";
+    volumeSlider.value = String(enabled ? pct : 0);
+    volumeSlider.setAttribute("aria-valuetext", enabled ? `${pct}%` : "Muted");
+    audioControls.classList.toggle("is-muted", !enabled);
   };
-  syncSoundLabel(isDoorAudioEnabled());
+
+  syncAudioControls(isDoorAudioEnabled(), getAudioVolume());
+
   soundBtn.addEventListener("click", () => {
+    unlockDoorAudio();
     const next = setDoorAudioEnabled(!isDoorAudioEnabled());
-    syncSoundLabel(next);
+    if (next && getAudioVolume() === 0) {
+      setAudioVolume(0.45);
+    }
+    syncAudioControls(next, getAudioVolume());
   });
 
+  volumeSlider.addEventListener("input", () => {
+    unlockDoorAudio();
+    const raw = Number(volumeSlider.value) / 100;
+    const clamped = setAudioVolume(raw);
+    const shouldEnable = clamped > 0;
+    if (isDoorAudioEnabled() !== shouldEnable) {
+      setDoorAudioEnabled(shouldEnable);
+    }
+    syncAudioControls(isDoorAudioEnabled(), clamped);
+  });
+
+  audioControls.append(soundBtn, volumeSlider);
+
   const loopLabel = createLoopCounterLabel(state.loop);
-  meta.append(soundBtn, progressPill, loopLabel);
+  meta.append(audioControls, progressPill, loopLabel);
 
   main.addEventListener("pointerdown", unlockDoorAudio, { once: true });
+  main.addEventListener("keydown", unlockDoorAudio, { once: true });
 
   header.append(titleGroup, meta);
   shell.append(header);
@@ -400,17 +460,35 @@ export function renderHub(
   const lowerGrid = document.createElement("div");
   lowerGrid.className = "cave-lower-grid";
 
-  const notePanel = createLastNotePanel(latestNote, "Last note");
-  notePanel.classList.add("cave-note-panel");
+  const stoneNote = createCaveStoneNote({
+    noteText: latestNote,
+    noteCount: state.notes.length
+  });
 
-  const memoryTray = createMemoryTray(state.memories);
-  memoryTray.classList.add("cave-memory-shelf");
+  const isFirstRender = knownSpentIds === null;
+  const previousSpent = knownSpentIds ?? new Set();
+  const memoryInventory = createCaveMemoryInventory(state.memories, {
+    previouslySpentIds: previousSpent,
+    isFirstRender
+  });
+  knownSpentIds = new Set(state.memories.filter(memory => memory.spent).map(memory => memory.id));
 
-  lowerGrid.append(notePanel, memoryTray);
+  if (memoryInventory.newlySpentNames.length > 0) {
+    announceToScreenReader(
+      memoryInventory.newlySpentNames.map(name => `${name} — forgotten.`).join(" ")
+    );
+  }
+
+  lowerGrid.append(stoneNote, memoryInventory.element);
   shell.append(lowerGrid);
 
   main.append(shell);
   container.append(main);
+
+  const startedOpening = startHubOpeningSequence(main, { state });
+  if (!startedOpening) {
+    startCaveAmbience();
+  }
 }
 
 function createHoldProgressRing() {
@@ -456,6 +534,7 @@ export function renderScene(
   header.className = "flex items-center justify-between text-sm uppercase tracking-wider opacity-75";
 
   const title = document.createElement("span");
+  title.className = "font-display tracking-widest";
   title.textContent = `${setting.door.icon} ${setting.title}`;
 
   const progress = document.createElement("span");
@@ -698,6 +777,7 @@ export function renderNote(container, setting, state, previousNote, onSubmit) {
   header.className = "flex items-center justify-between text-sm uppercase tracking-wider opacity-75";
 
   const title = document.createElement("span");
+  title.className = "font-display tracking-widest";
   title.textContent = `${setting.door.icon} ${setting.title}`;
 
   const loopLabel = createLoopCounterLabel(state.loop);
@@ -765,7 +845,7 @@ export function renderEnding(container, state, onPlayAgain) {
   card.append(header);
 
   const title = document.createElement("h1");
-  title.className = "font-story text-3xl font-semibold";
+  title.className = "font-display text-3xl font-medium tracking-wide";
   title.dataset.endingPart = "title";
   title.textContent = endingData.title;
   card.append(title);
@@ -803,7 +883,7 @@ export function renderEnding(container, state, onPlayAgain) {
   const playAgainBtn = document.createElement("button");
   playAgainBtn.type = "button";
   playAgainBtn.dataset.endingPart = "actions";
-  playAgainBtn.className = "px-6 py-3 rounded-lg border border-current/40 hover:border-current/80 transition font-medium";
+  playAgainBtn.className = "font-display tracking-widest uppercase text-xs px-6 py-3 rounded-sm border border-current/25 hover:border-current/60 transition";
   playAgainBtn.textContent = "Play again";
   playAgainBtn.addEventListener("click", onPlayAgain);
   card.append(playAgainBtn);

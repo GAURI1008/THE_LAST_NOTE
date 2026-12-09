@@ -1,20 +1,44 @@
 /**
- * Procedural Web Audio ambient soundscapes for the Four Ancient Doors.
- * Synthesizes subtle, low-volume atmospheric audio per doorway on hover/focus:
- * - ship: distant waves, soft metallic creaking, underwater rumble
- * - hospital: distant clock tick-tock, quiet institutional fluorescent hum
- * - library: gentle page turns, warm magical harmonic hum
- * - train: distant haunting train whistle, subtle railway track ambience
+ * Environmental & doorway audio engine for Last Note.
+ *
+ * Loads lightweight audio assets from `assets/sounds/` and mixes them through
+ * a single Web Audio master bus with mute and volume controls. If any asset is
+ * missing or fails to decode, it silently falls back to subtle procedural
+ * synthesis so audio never blocks gameplay.
  *
  * Pure UI/effects module: never touches game state or DOM structure.
  */
 
 const SOUND_PREF_KEY = "lastNote:doorAudio:v1";
+const VOLUME_PREF_KEY = "lastNote:audioVolume:v1";
+const DEFAULT_VOLUME = 0.45;
+
+const SOUND_FILES = {
+  caveAmbience: "assets/sounds/cave-ambience.wav",
+  distantWind: "assets/sounds/distant-wind.wav",
+  waterDrip: "assets/sounds/water-drip.wav",
+  stoneMovement: "assets/sounds/stone-movement.wav",
+  doorCreak: "assets/sounds/door-creak.wav",
+  ship: "assets/sounds/ship-ambience.wav",
+  hospital: "assets/sounds/hospital-clock.wav",
+  library: "assets/sounds/library-pages.wav",
+  train: "assets/sounds/train-whistle.wav",
+  final: "assets/sounds/fifth-door-rumble.wav"
+};
 
 let audioCtx = null;
+let masterBus = null;
 let noiseBuffer = null;
-let activeDoor = null; // { theme, masterGain, stop() }
+let hasUserInteracted = false;
 let soundEnabled = loadSoundPreference();
+let masterVolume = loadVolumePreference();
+
+let activeDoor = null; // { theme, masterGain, stop() }
+let activeCave = null; // { busGain, stop(), setDucked(bool) }
+let caveAmbienceDesired = false;
+
+const decodedBuffers = new Map(); // key -> AudioBuffer | null
+const pendingLoads = new Map(); // key -> Promise<AudioBuffer | null>
 
 function loadSoundPreference() {
   try {
@@ -34,14 +58,53 @@ function saveSoundPreference(enabled) {
   }
 }
 
+function clampVolume(value) {
+  const parsed = Number(value);
+  if (!Number.isFinite(parsed)) return DEFAULT_VOLUME;
+  return Math.min(1, Math.max(0, parsed));
+}
+
+function loadVolumePreference() {
+  try {
+    const saved = window.localStorage.getItem(VOLUME_PREF_KEY);
+    if (saved !== null) return clampVolume(saved);
+  } catch {
+    // Ignore storage errors and use subtle default volume.
+  }
+  return DEFAULT_VOLUME;
+}
+
+function saveVolumePreference(volume) {
+  try {
+    window.localStorage.setItem(VOLUME_PREF_KEY, volume.toFixed(2));
+  } catch {
+    // Ignore storage errors; preference still applies for this session.
+  }
+}
+
+function syncMasterBusGain() {
+  if (!audioCtx || !masterBus) return;
+  const target = soundEnabled ? Math.max(0.0001, masterVolume) : 0.0001;
+  try {
+    const now = audioCtx.currentTime;
+    masterBus.gain.cancelScheduledValues(now);
+    masterBus.gain.setTargetAtTime(target, now, 0.04);
+  } catch {
+    masterBus.gain.value = soundEnabled ? masterVolume : 0;
+  }
+}
+
 function ensureAudioContext() {
-  if (typeof window === "undefined") return null;
+  if (typeof window === "undefined" || !hasUserInteracted) return null;
   const Ctx = window.AudioContext || window.webkitAudioContext;
   if (!Ctx) return null;
 
   if (!audioCtx) {
     try {
       audioCtx = new Ctx();
+      masterBus = audioCtx.createGain();
+      masterBus.gain.value = soundEnabled ? masterVolume : 0;
+      masterBus.connect(audioCtx.destination);
     } catch {
       return null;
     }
@@ -52,6 +115,59 @@ function ensureAudioContext() {
   }
 
   return audioCtx;
+}
+
+function getMasterOutput(ctx) {
+  return masterBus ?? ctx.destination;
+}
+
+/**
+ * Fetches and decodes a sound asset once. Returns null on any network,
+ * CORS, missing-file, or decode error so callers can fall back gracefully.
+ */
+function loadSoundBuffer(key) {
+  if (!SOUND_FILES[key] || typeof fetch !== "function") {
+    return Promise.resolve(null);
+  }
+  if (decodedBuffers.has(key)) {
+    return Promise.resolve(decodedBuffers.get(key));
+  }
+  if (pendingLoads.has(key)) {
+    return pendingLoads.get(key);
+  }
+
+  const ctx = ensureAudioContext();
+  if (!ctx) return Promise.resolve(null);
+
+  const promise = fetch(SOUND_FILES[key])
+    .then(response => {
+      if (!response.ok) return null;
+      return response.arrayBuffer();
+    })
+    .then(arrayBuffer => {
+      if (!arrayBuffer) return null;
+      return ctx.decodeAudioData(arrayBuffer);
+    })
+    .then(audioBuffer => {
+      decodedBuffers.set(key, audioBuffer ?? null);
+      pendingLoads.delete(key);
+      return audioBuffer ?? null;
+    })
+    .catch(() => {
+      // Missing or unreadable audio file: record null and never interrupt gameplay.
+      decodedBuffers.set(key, null);
+      pendingLoads.delete(key);
+      return null;
+    });
+
+  pendingLoads.set(key, promise);
+  return promise;
+}
+
+function preloadCoreCaveSounds() {
+  ["caveAmbience", "distantWind", "waterDrip", "stoneMovement", "doorCreak"].forEach(key => {
+    loadSoundBuffer(key);
+  });
 }
 
 function getNoiseBuffer(ctx) {
@@ -83,11 +199,67 @@ function createLoopingNoise(ctx) {
   return source;
 }
 
+/* ==========================================================================
+   Procedural Fallbacks (used if an audio file is missing or still loading)
+   ========================================================================== */
+
+function playProceduralWaterDrip(ctx, output, gainScale = 0.24) {
+  const now = ctx.currentTime;
+  const osc = ctx.createOscillator();
+  osc.type = "sine";
+  osc.frequency.setValueAtTime(720 + Math.random() * 140, now);
+  osc.frequency.exponentialRampToValueAtTime(1920 + Math.random() * 260, now + 0.045);
+
+  const env = ctx.createGain();
+  env.gain.setValueAtTime(0.0001, now);
+  env.gain.linearRampToValueAtTime(gainScale, now + 0.006);
+  env.gain.exponentialRampToValueAtTime(0.0001, now + 0.095);
+
+  osc.connect(env);
+  env.connect(output);
+  osc.start(now);
+  osc.stop(now + 0.11);
+
+  // Faint cave echo
+  const echo = ctx.createOscillator();
+  echo.type = "sine";
+  echo.frequency.setValueAtTime(1320, now + 0.16);
+  echo.frequency.exponentialRampToValueAtTime(980, now + 0.24);
+  const echoEnv = ctx.createGain();
+  echoEnv.gain.setValueAtTime(0.0001, now + 0.16);
+  echoEnv.gain.linearRampToValueAtTime(gainScale * 0.28, now + 0.175);
+  echoEnv.gain.exponentialRampToValueAtTime(0.0001, now + 0.28);
+  echo.connect(echoEnv);
+  echoEnv.connect(output);
+  echo.start(now + 0.16);
+  echo.stop(now + 0.3);
+}
+
+function playProceduralStoneMovement(ctx, output, gainScale = 0.2) {
+  const now = ctx.currentTime;
+  const src = createLoopingNoise(ctx);
+  const bp = ctx.createBiquadFilter();
+  bp.type = "bandpass";
+  bp.frequency.setValueAtTime(175, now);
+  bp.frequency.linearRampToValueAtTime(115, now + 1.4);
+  bp.Q.value = 1.9;
+
+  const env = ctx.createGain();
+  env.gain.setValueAtTime(0.0001, now);
+  env.gain.linearRampToValueAtTime(gainScale, now + 0.28);
+  env.gain.exponentialRampToValueAtTime(0.0001, now + 1.55);
+
+  src.connect(bp);
+  bp.connect(env);
+  env.connect(output);
+  src.start(now);
+  src.stop(now + 1.6);
+}
+
 function buildShipSoundscape(ctx, output) {
   const nodes = [];
   const timers = [];
 
-  // 1. Distant ocean waves (slowly swelling lowpass noise)
   const waveNoise = createLoopingNoise(ctx);
   const waveFilter = ctx.createBiquadFilter();
   waveFilter.type = "lowpass";
@@ -112,7 +284,6 @@ function buildShipSoundscape(ctx, output) {
   waveLfo.start();
   nodes.push(waveNoise, waveLfo);
 
-  // 2. Subtle underwater low rumble
   const subOsc = ctx.createOscillator();
   subOsc.type = "sine";
   subOsc.frequency.value = 54;
@@ -123,7 +294,6 @@ function buildShipSoundscape(ctx, output) {
   subOsc.start();
   nodes.push(subOsc);
 
-  // 3. Soft metallic creaking bursts
   const triggerCreak = () => {
     const now = ctx.currentTime;
     const osc = ctx.createOscillator();
@@ -158,7 +328,6 @@ function buildHospitalSoundscape(ctx, output) {
   const nodes = [];
   const timers = [];
 
-  // 1. Quiet atmospheric corridor & fluorescent hum
   const humOsc = ctx.createOscillator();
   humOsc.type = "sine";
   humOsc.frequency.value = 120;
@@ -182,7 +351,6 @@ function buildHospitalSoundscape(ctx, output) {
   airNoise.start();
   nodes.push(airNoise);
 
-  // 2. Distant muffled clock tick-tock
   let isTick = true;
   const triggerTick = () => {
     const now = ctx.currentTime;
@@ -219,7 +387,6 @@ function buildLibrarySoundscape(ctx, output) {
   const nodes = [];
   const timers = [];
 
-  // 1. Subtle warm magical harmonic hum (A3 + E4 + A4 soft pad)
   const freqs = [220, 329.63, 440];
   freqs.forEach((freq, idx) => {
     const osc = ctx.createOscillator();
@@ -233,7 +400,6 @@ function buildLibrarySoundscape(ctx, output) {
     nodes.push(osc);
   });
 
-  // Gentle shimmer LFO on a high airy sine
   const shimmerOsc = ctx.createOscillator();
   shimmerOsc.type = "sine";
   shimmerOsc.frequency.value = 659.25;
@@ -244,7 +410,6 @@ function buildLibrarySoundscape(ctx, output) {
   shimmerOsc.start();
   nodes.push(shimmerOsc);
 
-  // 2. Soft pages turning (delicate high-passed filtered noise rustle)
   const triggerPageTurn = () => {
     const now = ctx.currentTime;
     const src = ctx.createBufferSource();
@@ -277,7 +442,6 @@ function buildTrainSoundscape(ctx, output) {
   const nodes = [];
   const timers = [];
 
-  // 1. Subtle railway ambience (low rumble + rhythmic muted clack)
   const railNoise = createLoopingNoise(ctx);
   const railFilter = ctx.createBiquadFilter();
   railFilter.type = "lowpass";
@@ -311,7 +475,6 @@ function buildTrainSoundscape(ctx, output) {
   };
   timers.push(setInterval(triggerClack, 1100));
 
-  // 2. Distant eerie train whistle (muted minor chord horn)
   const triggerWhistle = () => {
     const now = ctx.currentTime;
     const lp = ctx.createBiquadFilter();
@@ -342,15 +505,60 @@ function buildTrainSoundscape(ctx, output) {
   return { nodes, timers };
 }
 
+function buildFinalDoorSoundscape(ctx, output) {
+  const nodes = [];
+  const timers = [];
+
+  const rumble = createLoopingNoise(ctx);
+  const lp = ctx.createBiquadFilter();
+  lp.type = "lowpass";
+  lp.frequency.value = 105;
+  const rGain = ctx.createGain();
+  rGain.gain.value = 0.28;
+  rumble.connect(lp);
+  lp.connect(rGain);
+  rGain.connect(output);
+  rumble.start();
+  nodes.push(rumble);
+
+  const sub = ctx.createOscillator();
+  sub.type = "sine";
+  sub.frequency.value = 42;
+  const subGain = ctx.createGain();
+  subGain.gain.value = 0.14;
+  sub.connect(subGain);
+  subGain.connect(output);
+  sub.start();
+  nodes.push(sub);
+
+  return { nodes, timers };
+}
+
 const BUILDERS = {
   ship: buildShipSoundscape,
   hospital: buildHospitalSoundscape,
   library: buildLibrarySoundscape,
-  train: buildTrainSoundscape
+  train: buildTrainSoundscape,
+  final: buildFinalDoorSoundscape
 };
+
+/* ==========================================================================
+   Public Audio Controls & Preferences
+   ========================================================================== */
 
 export function isDoorAudioEnabled() {
   return soundEnabled;
+}
+
+export function getAudioVolume() {
+  return masterVolume;
+}
+
+export function setAudioVolume(volume) {
+  masterVolume = clampVolume(volume);
+  saveVolumePreference(masterVolume);
+  syncMasterBusGain();
+  return masterVolume;
 }
 
 export function setDoorAudioEnabled(enabled) {
@@ -358,47 +566,181 @@ export function setDoorAudioEnabled(enabled) {
   saveSoundPreference(soundEnabled);
   if (!soundEnabled) {
     stopDoorAmbience();
+    stopCaveAmbience({ keepDesired: true });
+    syncMasterBusGain();
   } else {
+    hasUserInteracted = true;
     ensureAudioContext();
+    syncMasterBusGain();
+    if (caveAmbienceDesired) {
+      startCaveAmbience();
+    }
   }
   return soundEnabled;
 }
 
 export function unlockDoorAudio() {
+  hasUserInteracted = true;
   if (!soundEnabled) return;
-  ensureAudioContext();
+  const ctx = ensureAudioContext();
+  if (!ctx) return;
+  syncMasterBusGain();
+  preloadCoreCaveSounds();
+  if (caveAmbienceDesired && !activeCave) {
+    startCaveAmbience();
+  }
 }
 
-export function startDoorAmbience(theme) {
-  if (!soundEnabled || !BUILDERS[theme]) return;
-  if (activeDoor?.theme === theme) return;
+/* ==========================================================================
+   One-Shot Environmental Sounds (Water Drip, Stone Shift, Door Creak)
+   ========================================================================== */
 
-  stopDoorAmbience();
+function playBufferOneShot(key, gainValue, fallbackFn) {
+  if (!soundEnabled || !hasUserInteracted) return;
+  const ctx = ensureAudioContext();
+  if (!ctx) return;
+
+  const trigger = buffer => {
+    if (!soundEnabled || !ctx || ctx.state !== "running") return;
+    const output = getMasterOutput(ctx);
+    if (buffer) {
+      const src = ctx.createBufferSource();
+      src.buffer = buffer;
+      const g = ctx.createGain();
+      g.gain.value = gainValue;
+      src.connect(g);
+      g.connect(output);
+      src.start();
+    } else if (fallbackFn) {
+      fallbackFn(ctx, output);
+    }
+  };
+
+  if (decodedBuffers.has(key)) {
+    trigger(decodedBuffers.get(key));
+  } else {
+    loadSoundBuffer(key).then(buffer => {
+      trigger(buffer);
+    });
+  }
+}
+
+export function playWaterDropletSound(gainValue = 0.28) {
+  playBufferOneShot("waterDrip", gainValue, (ctx, output) => {
+    playProceduralWaterDrip(ctx, output, gainValue * 0.85);
+  });
+}
+
+export function playStoneMovementSound(gainValue = 0.22) {
+  playBufferOneShot("stoneMovement", gainValue, (ctx, output) => {
+    playProceduralStoneMovement(ctx, output, gainValue);
+  });
+}
+
+/* ==========================================================================
+   Continuous Cave Ambience (Cavern Hum, Distant Wind, Occasional Drips)
+   ========================================================================== */
+
+export function startCaveAmbience() {
+  caveAmbienceDesired = true;
+  if (!soundEnabled || !hasUserInteracted || activeCave) return;
 
   const ctx = ensureAudioContext();
-  if (!ctx || ctx.state !== "running") return;
+  if (!ctx) return;
 
-  const masterGain = ctx.createGain();
+  const busGain = ctx.createGain();
   const now = ctx.currentTime;
-  masterGain.gain.setValueAtTime(0.0001, now);
-  masterGain.gain.linearRampToValueAtTime(0.55, now + 0.45);
-  masterGain.connect(ctx.destination);
+  busGain.gain.setValueAtTime(0.0001, now);
+  busGain.gain.linearRampToValueAtTime(0.36, now + 1.8);
+  busGain.connect(getMasterOutput(ctx));
 
-  const { nodes, timers } = BUILDERS[theme](ctx, masterGain);
+  const nodes = [];
+  const timers = [];
+  let stopped = false;
 
-  activeDoor = {
-    theme,
-    masterGain,
-    stop() {
-      timers.forEach(id => {
-        clearTimeout(id);
-        clearInterval(id);
-      });
+  const attachLoopingLayer = (key, gainLevel, fallbackLowpassHz) => {
+    loadSoundBuffer(key).then(buffer => {
+      if (stopped || !soundEnabled) return;
+      if (buffer) {
+        const src = ctx.createBufferSource();
+        src.buffer = buffer;
+        src.loop = true;
+        const g = ctx.createGain();
+        g.gain.value = gainLevel;
+        src.connect(g);
+        g.connect(busGain);
+        src.start();
+        nodes.push(src);
+      } else {
+        // Subtle procedural fallback if WAV is unavailable
+        const src = createLoopingNoise(ctx);
+        const lp = ctx.createBiquadFilter();
+        lp.type = "lowpass";
+        lp.frequency.value = fallbackLowpassHz;
+        const g = ctx.createGain();
+        g.gain.value = gainLevel * 0.45;
+        src.connect(lp);
+        lp.connect(g);
+        g.connect(busGain);
+        src.start();
+        nodes.push(src);
+      }
+    });
+  };
+
+  attachLoopingLayer("caveAmbience", 0.52, 145);
+  attachLoopingLayer("distantWind", 0.22, 340);
+
+  // Schedule occasional gentle cave water droplets so the cavern feels alive.
+  const scheduleNextDrip = () => {
+    if (stopped) return;
+    const delay = 5800 + Math.random() * 5200;
+    const id = setTimeout(() => {
+      if (stopped) return;
+      if (!activeDoor) {
+        playWaterDropletSound(0.18 + Math.random() * 0.08);
+      }
+      scheduleNextDrip();
+    }, delay);
+    timers.push(id);
+  };
+  scheduleNextDrip();
+
+  // Occasional subtle stone settling in the deep cavern.
+  const scheduleNextStone = () => {
+    if (stopped) return;
+    const delay = 22000 + Math.random() * 14000;
+    const id = setTimeout(() => {
+      if (stopped) return;
+      if (!activeDoor) {
+        playStoneMovementSound(0.11);
+      }
+      scheduleNextStone();
+    }, delay);
+    timers.push(id);
+  };
+  scheduleNextStone();
+
+  activeCave = {
+    busGain,
+    setDucked(ducked) {
+      if (stopped) return;
       try {
-        const stopAt = ctx.currentTime;
-        masterGain.gain.cancelScheduledValues(stopAt);
-        masterGain.gain.setValueAtTime(Math.max(masterGain.gain.value, 0.0001), stopAt);
-        masterGain.gain.exponentialRampToValueAtTime(0.0001, stopAt + 0.25);
+        const t = ctx.currentTime;
+        busGain.gain.cancelScheduledValues(t);
+        busGain.gain.setTargetAtTime(ducked ? 0.14 : 0.36, t, 0.25);
+      } catch {
+        // Ignore ramp errors if context closed.
+      }
+    },
+    stop() {
+      stopped = true;
+      timers.forEach(id => clearTimeout(id));
+      try {
+        const t = ctx.currentTime;
+        busGain.gain.cancelScheduledValues(t);
+        busGain.gain.setValueAtTime(Math.max(busGain.gain.value, 0.0001), t);
+        busGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.45);
       } catch {
         // Ignore ramp errors if context closed.
       }
@@ -416,7 +758,104 @@ export function startDoorAmbience(theme) {
           }
         });
         try {
-          masterGain.disconnect();
+          busGain.disconnect();
+        } catch {
+          // Already disconnected.
+        }
+      }, 480);
+    }
+  };
+}
+
+export function stopCaveAmbience({ keepDesired = false } = {}) {
+  if (!keepDesired) {
+    caveAmbienceDesired = false;
+  }
+  if (!activeCave) return;
+  const current = activeCave;
+  activeCave = null;
+  current.stop();
+}
+
+/* ==========================================================================
+   Per-Door Hover Ambience (Ship, Hospital, Library, Train, Fifth Door)
+   ========================================================================== */
+
+export function startDoorAmbience(theme) {
+  if (!soundEnabled || !hasUserInteracted || !BUILDERS[theme]) return;
+  if (activeDoor?.theme === theme) return;
+
+  stopDoorAmbience();
+
+  const ctx = ensureAudioContext();
+  if (!ctx || ctx.state !== "running") return;
+
+  activeCave?.setDucked(true);
+
+  const doorGain = ctx.createGain();
+  const now = ctx.currentTime;
+  doorGain.gain.setValueAtTime(0.0001, now);
+  doorGain.gain.linearRampToValueAtTime(0.55, now + 0.45);
+  doorGain.connect(getMasterOutput(ctx));
+
+  const nodes = [];
+  const timers = [];
+  let stopped = false;
+
+  const startLoopFromBuffer = buffer => {
+    if (stopped || !soundEnabled) return;
+    if (buffer) {
+      const src = ctx.createBufferSource();
+      src.buffer = buffer;
+      src.loop = true;
+      src.connect(doorGain);
+      src.start();
+      nodes.push(src);
+    } else {
+      const built = BUILDERS[theme](ctx, doorGain);
+      nodes.push(...built.nodes);
+      timers.push(...built.timers);
+    }
+  };
+
+  if (decodedBuffers.has(theme)) {
+    startLoopFromBuffer(decodedBuffers.get(theme));
+  } else {
+    loadSoundBuffer(theme).then(startLoopFromBuffer);
+  }
+
+  activeDoor = {
+    theme,
+    masterGain: doorGain,
+    stop() {
+      stopped = true;
+      timers.forEach(id => {
+        clearTimeout(id);
+        clearInterval(id);
+      });
+      try {
+        const stopAt = ctx.currentTime;
+        doorGain.gain.cancelScheduledValues(stopAt);
+        doorGain.gain.setValueAtTime(Math.max(doorGain.gain.value, 0.0001), stopAt);
+        doorGain.gain.exponentialRampToValueAtTime(0.0001, stopAt + 0.25);
+      } catch {
+        // Ignore ramp errors if context closed.
+      }
+      setTimeout(() => {
+        nodes.forEach(node => {
+          try {
+            node.stop();
+          } catch {
+            // Already stopped.
+          }
+          try {
+            node.disconnect();
+          } catch {
+            // Already disconnected.
+          }
+        });
+        try {
+          doorGain.disconnect();
         } catch {
           // Already disconnected.
         }
@@ -430,26 +869,32 @@ export function stopDoorAmbience() {
   const current = activeDoor;
   activeDoor = null;
   current.stop();
+  activeCave?.setDucked(false);
 }
 
 /**
  * Plays a one-shot cinematic transition sound when stepping through a doorway.
- * Self-cleans all audio nodes after completion.
+ * Layers subtle door-creak / stone-movement assets with theme-specific cues.
  */
 export function playDoorTransitionSound(theme) {
-  if (!soundEnabled) return;
+  if (!soundEnabled || !hasUserInteracted) return;
   const ctx = ensureAudioContext();
   if (!ctx || ctx.state !== "running") return;
+
+  if (theme === "final") {
+    playStoneMovementSound(0.32);
+  } else {
+    playBufferOneShot("doorCreak", 0.24, null);
+  }
 
   const now = ctx.currentTime;
   const master = ctx.createGain();
   master.gain.setValueAtTime(0.0001, now);
   master.gain.linearRampToValueAtTime(0.42, now + 0.08);
   master.gain.exponentialRampToValueAtTime(0.0001, now + 1.35);
-  master.connect(ctx.destination);
+  master.connect(getMasterOutput(ctx));
 
   if (theme === "ship") {
-    // Heavy steel bulkhead unlatch + deep ocean sub-swell
     const clang = ctx.createOscillator();
     clang.type = "sawtooth";
     clang.frequency.setValueAtTime(165, now);
@@ -478,7 +923,6 @@ export function playDoorTransitionSound(theme) {
     rush.start(now);
     rush.stop(now + 1.35);
   } else if (theme === "hospital") {
-    // Swinging door air whoosh + eerie pale fluorescent resonance
     const whoosh = createLoopingNoise(ctx);
     const bp = ctx.createBiquadFilter();
     bp.type = "bandpass";
@@ -503,7 +947,6 @@ export function playDoorTransitionSound(theme) {
       osc.stop(now + 1.25);
     });
   } else if (theme === "library") {
-    // Ancient oak door opening + warm ascending antique-gold harmonic shimmer
     const notes = [220, 277.18, 329.63, 440, 554.37];
     notes.forEach((freq, idx) => {
       const osc = ctx.createOscillator();
@@ -520,7 +963,6 @@ export function playDoorTransitionSound(theme) {
       osc.stop(start + 1.1);
     });
   } else if (theme === "train") {
-    // Pneumatic carriage door hiss + dusk violet chord swell
     const hiss = createLoopingNoise(ctx);
     const hp = ctx.createBiquadFilter();
     hp.type = "highpass";
@@ -552,7 +994,6 @@ export function playDoorTransitionSound(theme) {
       osc.stop(now + 1.25);
     });
   } else {
-    // Final sanctum: deep ethereal stone unsealing
     [146.83, 220, 293.66, 440].forEach(freq => {
       const osc = ctx.createOscillator();
       osc.type = "sine";
@@ -582,7 +1023,7 @@ export function playDoorTransitionSound(theme) {
  * 2.2s: heavy ancient stone grinding open + silver chord bloom
  */
 export function playFinalUnlockSequenceSound() {
-  if (!soundEnabled) return;
+  if (!soundEnabled || !hasUserInteracted) return;
   const ctx = ensureAudioContext();
   if (!ctx || ctx.state !== "running") return;
 
@@ -592,9 +1033,8 @@ export function playFinalUnlockSequenceSound() {
   master.gain.linearRampToValueAtTime(0.45, now + 0.35);
   master.gain.setValueAtTime(0.45, now + 3.1);
   master.gain.exponentialRampToValueAtTime(0.0001, now + 4.1);
-  master.connect(ctx.destination);
+  master.connect(getMasterOutput(ctx));
 
-  // 1. Deep subterranean cave rumble (brown/pink noise through lowpass + sub-bass)
   const rumbleNoise = createLoopingNoise(ctx);
   const rumbleLp = ctx.createBiquadFilter();
   rumbleLp.type = "lowpass";
@@ -623,7 +1063,6 @@ export function playFinalUnlockSequenceSound() {
   sub.start(now);
   sub.stop(now + 3.9);
 
-  // 2. Four converging light-stream harmonics (one per memory door)
   const streamNotes = [196.0, 246.94, 293.66, 392.0];
   streamNotes.forEach((freq, idx) => {
     const start = now + 0.45 + idx * 0.16;
@@ -645,7 +1084,6 @@ export function playFinalUnlockSequenceSound() {
     osc.stop(start + 3.0);
   });
 
-  // 3. Heavy stone slabs parting + silver-white resonance at 2.2s
   const stoneStart = now + 2.2;
   const stoneNoise = createLoopingNoise(ctx);
   const stoneBp = ctx.createBiquadFilter();
