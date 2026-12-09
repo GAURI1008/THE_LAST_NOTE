@@ -5,7 +5,7 @@ import { clearCandleCounter, renderCandleCounter } from "./effects/candles.js";
 import { clearCandlelight, renderCandlelight } from "./effects/candlelight.js";
 import { stopDoorAmbience, unlockDoorAudio } from "./effects/doorAudio.js";
 import { applyEndingPayoff, clearEndingEffects } from "./effects/endingPayoffs.js";
-import { cancelDoorTransition, isDoorTransitionActive } from "./hub.js";
+import { cancelDoorTransition, isDoorTransitionActive, resetFinalUnlockSequence } from "./hub.js";
 import { cancelActiveHold, cancelKeyboardHold, startKeyboardHold } from "./effects/holdToSpend.js";
 import { captureNoteSnapshot, playSealAnimation } from "./effects/sealAnimation.js";
 import {
@@ -182,6 +182,7 @@ function handleToggleQuickSpend() {
 
 function handlePlayAgain() {
   cancelDoorTransition();
+  resetFinalUnlockSequence();
   clearAshBurst();
   startNewGame();
   hasSave = false;
