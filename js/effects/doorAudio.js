@@ -574,3 +574,100 @@ export function playDoorTransitionSound(theme) {
     }
   }, 1500);
 }
+
+/**
+ * Plays the multi-stage cinematic audio for the Fifth Door unlocking sequence:
+ * 0.0s: deep subterranean cave rumble
+ * 0.6s: four-colour harmonic convergence shimmer
+ * 2.2s: heavy ancient stone grinding open + silver chord bloom
+ */
+export function playFinalUnlockSequenceSound() {
+  if (!soundEnabled) return;
+  const ctx = ensureAudioContext();
+  if (!ctx || ctx.state !== "running") return;
+
+  const now = ctx.currentTime;
+  const master = ctx.createGain();
+  master.gain.setValueAtTime(0.0001, now);
+  master.gain.linearRampToValueAtTime(0.45, now + 0.35);
+  master.gain.setValueAtTime(0.45, now + 3.1);
+  master.gain.exponentialRampToValueAtTime(0.0001, now + 4.1);
+  master.connect(ctx.destination);
+
+  // 1. Deep subterranean cave rumble (brown/pink noise through lowpass + sub-bass)
+  const rumbleNoise = createLoopingNoise(ctx);
+  const rumbleLp = ctx.createBiquadFilter();
+  rumbleLp.type = "lowpass";
+  rumbleLp.frequency.setValueAtTime(95, now);
+  rumbleLp.frequency.linearRampToValueAtTime(165, now + 2.2);
+  rumbleLp.frequency.exponentialRampToValueAtTime(70, now + 3.9);
+  const rumbleGain = ctx.createGain();
+  rumbleGain.gain.setValueAtTime(0.001, now);
+  rumbleGain.gain.linearRampToValueAtTime(0.42, now + 0.5);
+  rumbleGain.gain.linearRampToValueAtTime(0.55, now + 2.4);
+  rumbleGain.gain.exponentialRampToValueAtTime(0.001, now + 3.9);
+  rumbleNoise.connect(rumbleLp);
+  rumbleLp.connect(rumbleGain);
+  rumbleGain.connect(master);
+  rumbleNoise.start(now);
+  rumbleNoise.stop(now + 4.0);
+
+  const sub = ctx.createOscillator();
+  sub.type = "sine";
+  sub.frequency.setValueAtTime(42, now);
+  sub.frequency.linearRampToValueAtTime(54, now + 2.5);
+  const subGain = ctx.createGain();
+  subGain.gain.value = 0.24;
+  sub.connect(subGain);
+  subGain.connect(master);
+  sub.start(now);
+  sub.stop(now + 3.9);
+
+  // 2. Four converging light-stream harmonics (one per memory door)
+  const streamNotes = [196.0, 246.94, 293.66, 392.0];
+  streamNotes.forEach((freq, idx) => {
+    const start = now + 0.45 + idx * 0.16;
+    const osc = ctx.createOscillator();
+    osc.type = "triangle";
+    osc.frequency.setValueAtTime(freq, start);
+    osc.frequency.linearRampToValueAtTime(freq * 1.005, start + 2.4);
+    const lp = ctx.createBiquadFilter();
+    lp.type = "lowpass";
+    lp.frequency.value = 1100;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, start);
+    g.gain.linearRampToValueAtTime(0.09, start + 0.9);
+    g.gain.exponentialRampToValueAtTime(0.0001, start + 2.9);
+    osc.connect(lp);
+    lp.connect(g);
+    g.connect(master);
+    osc.start(start);
+    osc.stop(start + 3.0);
+  });
+
+  // 3. Heavy stone slabs parting + silver-white resonance at 2.2s
+  const stoneStart = now + 2.2;
+  const stoneNoise = createLoopingNoise(ctx);
+  const stoneBp = ctx.createBiquadFilter();
+  stoneBp.type = "bandpass";
+  stoneBp.frequency.setValueAtTime(210, stoneStart);
+  stoneBp.frequency.linearRampToValueAtTime(140, stoneStart + 1.4);
+  stoneBp.Q.value = 2.4;
+  const stoneGain = ctx.createGain();
+  stoneGain.gain.setValueAtTime(0.0001, stoneStart);
+  stoneGain.gain.linearRampToValueAtTime(0.38, stoneStart + 0.25);
+  stoneGain.gain.exponentialRampToValueAtTime(0.0001, stoneStart + 1.55);
+  stoneNoise.connect(stoneBp);
+  stoneBp.connect(stoneGain);
+  stoneGain.connect(master);
+  stoneNoise.start(stoneStart);
+  stoneNoise.stop(stoneStart + 1.6);
+
+  setTimeout(() => {
+    try {
+      master.disconnect();
+    } catch {
+      // Already disconnected.
+    }
+  }, 4300);
+}

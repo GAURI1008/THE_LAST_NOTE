@@ -1,20 +1,39 @@
-import { playDoorTransitionSound, startDoorAmbience, stopDoorAmbience } from "./effects/doorAudio.js";
+import {
+  playDoorTransitionSound,
+  playFinalUnlockSequenceSound,
+  startDoorAmbience,
+  stopDoorAmbience
+} from "./effects/doorAudio.js";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 const DOOR_TRANSITION_MS = 920;
 const DOOR_TRANSITION_REDUCED_MS = 180;
 
-let activeTransitionTimer = null;
+let activeTransitionTimers = [];
+let hasPlayedFinalUnlockSequence = false;
 
 export function isDoorTransitionActive() {
-  return activeTransitionTimer !== null;
+  return activeTransitionTimers.length > 0;
 }
 
 export function cancelDoorTransition() {
-  if (activeTransitionTimer !== null) {
-    clearTimeout(activeTransitionTimer);
-    activeTransitionTimer = null;
+  for (const timerId of activeTransitionTimers) {
+    clearTimeout(timerId);
   }
+  activeTransitionTimers = [];
+}
+
+export function resetFinalUnlockSequence() {
+  hasPlayedFinalUnlockSequence = false;
+}
+
+function scheduleTransitionStep(fn, delayMs) {
+  const id = setTimeout(() => {
+    activeTransitionTimers = activeTransitionTimers.filter(item => item !== id);
+    fn();
+  }, delayMs);
+  activeTransitionTimers.push(id);
+  return id;
 }
 
 /**
@@ -896,41 +915,263 @@ function createMemoryArchway({ setting, slotIndex, isCompleted, onEnterSetting, 
   return door;
 }
 
+/**
+ * THE FIFTH DOOR: THE SEALED DOOR
+ * Enormous ancient black basalt monolith towering over the four memory entrances,
+ * deeply engraved with mysterious geometric & runic symbols, a very faint silver-white
+ * glow, a subtle lock seal, and two colossal parting stone leaves.
+ */
+function buildFinalSealedDoorArtwork() {
+  const svg = svgEl("svg", {
+    class: "door-art door-art--final",
+    viewBox: "0 0 240 360",
+    preserveAspectRatio: "xMidYMax meet",
+    "aria-hidden": "true"
+  });
+
+  const defs = svgEl("defs");
+
+  const obsidianGrad = svgEl("linearGradient", { id: "final-obsidian", x1: "0%", y1: "0%", x2: "100%", y2: "100%" });
+  obsidianGrad.append(
+    svgEl("stop", { offset: "0%", "stop-color": "#11131d" }),
+    svgEl("stop", { offset: "50%", "stop-color": "#080910" }),
+    svgEl("stop", { offset: "100%", "stop-color": "#030408" })
+  );
+
+  const silverRadiance = svgEl("radialGradient", { id: "final-silver-radiance", cx: "50%", cy: "48%", r: "56%" });
+  silverRadiance.append(
+    svgEl("stop", { offset: "0%", "stop-color": "#ffffff", "stop-opacity": "0.98" }),
+    svgEl("stop", { offset: "45%", "stop-color": "#e2e8f0", "stop-opacity": "0.7" }),
+    svgEl("stop", { offset: "100%", "stop-color": "#94a3b8", "stop-opacity": "0.05" })
+  );
+
+  defs.append(obsidianGrad, silverRadiance);
+  svg.append(defs);
+
+  // Massive outer stepped black stone monolith frame (almost invisible in darkness)
+  svg.append(
+    svgEl("path", {
+      d: "M8,358 L8,110 Q8,14 120,6 Q232,14 232,110 L232,358 Z",
+      fill: "#04050a",
+      stroke: "rgba(226, 232, 240, 0.14)",
+      "stroke-width": "2"
+    }),
+    svgEl("path", {
+      d: "M22,354 L22,116 Q22,30 120,22 Q218,30 218,116 L218,354 Z",
+      fill: "#06070d",
+      stroke: "rgba(226, 232, 240, 0.1)",
+      "stroke-width": "1.5"
+    })
+  );
+
+  // Radiant silver-white interior revealed as the colossal stone leaves part
+  svg.append(
+    svgEl("path", {
+      class: "final-door-radiance",
+      d: "M30,350 L30,118 Q30,40 120,32 Q210,40 210,118 L210,350 Z",
+      fill: "url(#final-silver-radiance)"
+    })
+  );
+
+  // Left monumental black stone slab
+  const leftSlab = svgEl("g", { class: "final-stone-leaf final-stone-leaf--left" });
+  leftSlab.append(
+    svgEl("path", {
+      d: "M30,350 L30,118 Q30,42 119,34 L119,350 Z",
+      fill: "url(#final-obsidian)",
+      stroke: "rgba(226, 232, 240, 0.13)",
+      "stroke-width": "1.2"
+    })
+  );
+
+  // Right monumental black stone slab
+  const rightSlab = svgEl("g", { class: "final-stone-leaf final-stone-leaf--right" });
+  rightSlab.append(
+    svgEl("path", {
+      d: "M121,350 L121,34 Q210,42 210,118 L210,350 Z",
+      fill: "url(#final-obsidian)",
+      stroke: "rgba(226, 232, 240, 0.13)",
+      "stroke-width": "1.2"
+    })
+  );
+
+  // Deeply engraved mysterious symbols on left & right stone slabs
+  const leftSymbols = svgEl("g", {
+    class: "final-stone-symbols",
+    fill: "none",
+    stroke: "#e2e8f0",
+    "stroke-width": "1.35",
+    "stroke-linecap": "round"
+  });
+  leftSymbols.append(
+    // Outer arcane semi-rings & geometric sigils
+    svgEl("path", { d: "M119,112 A66,66 0 0,0 119,244" }),
+    svgEl("path", { d: "M119,130 A48,48 0 0,0 119,226" }),
+    svgEl("path", { d: "M64,178 L98,144 L98,212 Z" }),
+    // Vertical carved monolith runes & conduit lines
+    svgEl("path", { d: "M52,256 L52,334 M44,274 L60,274 M46,296 L58,288 M44,316 L60,316" }),
+    svgEl("path", { d: "M84,262 L84,344 M84,262 L106,240" }),
+    svgEl("path", { d: "M66,86 L96,68 L96,104 Z" }),
+    svgEl("circle", { cx: "76", cy: "178", r: "5" })
+  );
+  leftSlab.append(leftSymbols);
+
+  const rightSymbols = svgEl("g", {
+    class: "final-stone-symbols",
+    fill: "none",
+    stroke: "#e2e8f0",
+    "stroke-width": "1.35",
+    "stroke-linecap": "round"
+  });
+  rightSymbols.append(
+    svgEl("path", { d: "M121,112 A66,66 0 0,1 121,244" }),
+    svgEl("path", { d: "M121,130 A48,48 0 0,1 121,226" }),
+    svgEl("path", { d: "M176,178 L142,144 L142,212 Z" }),
+    svgEl("path", { d: "M188,256 L188,334 M180,274 L196,274 M182,288 L194,296 M180,316 L196,316" }),
+    svgEl("path", { d: "M156,262 L156,344 M156,262 L134,240" }),
+    svgEl("path", { d: "M174,86 L144,68 L144,104 Z" }),
+    svgEl("circle", { cx: "164", cy: "178", r: "5" })
+  );
+  rightSlab.append(rightSymbols);
+
+  // Faint silver vertical seam between the two stone slabs
+  const seam = svgEl("line", {
+    class: "final-stone-seam",
+    x1: "120",
+    y1: "36",
+    x2: "120",
+    y2: "348",
+    stroke: "#f8fafc",
+    "stroke-width": "1.6"
+  });
+
+  // Central carved silver seal & subtle lock sigil
+  const centralSeal = svgEl("g", { class: "final-lock-sigil" });
+  centralSeal.append(
+    svgEl("circle", { cx: "120", cy: "178", r: "24", fill: "#07080f", stroke: "#e2e8f0", "stroke-width": "1.6" }),
+    svgEl("circle", { cx: "120", cy: "178", r: "16", fill: "none", stroke: "#cbd5e1", "stroke-width": "1", "stroke-dasharray": "4 3" }),
+    // Subtle minimalist engraved padlock silhouette
+    svgEl("path", { d: "M114,177 L114,172 A6,6 0 0,1 126,172 L126,177", fill: "none", stroke: "#f8fafc", "stroke-width": "1.8", "stroke-linecap": "round" }),
+    svgEl("rect", { x: "111", y: "177", width: "18", height: "13", rx: "2.5", fill: "#0d101c", stroke: "#f8fafc", "stroke-width": "1.6" }),
+    svgEl("circle", { cx: "120", cy: "183.5", r: "2", fill: "#f8fafc" })
+  );
+
+  // Massive carved stone threshold plinth
+  const plinth = svgEl("rect", {
+    x: "12",
+    y: "348",
+    width: "216",
+    height: "11",
+    rx: "2",
+    fill: "#0a0c14",
+    stroke: "rgba(226, 232, 240, 0.16)"
+  });
+
+  svg.append(leftSlab, rightSlab, seam, centralSeal, plinth);
+  return svg;
+}
+
+/**
+ * SVG overlay across the wet cave floor for the four coloured light streams
+ * that travel from each memory door and converge at the Fifth Door upon unlocking.
+ */
+function createFloorLightStreams() {
+  const svg = svgEl("svg", {
+    class: "cave-floor-streams",
+    viewBox: "0 0 1000 220",
+    preserveAspectRatio: "none",
+    "aria-hidden": "true"
+  });
+
+  const streams = [
+    { theme: "ship", color: "#38bdf8", d: "M95,40 Q180,175 500,56" },
+    { theme: "hospital", color: "#6ee7b7", d: "M295,46 Q365,148 500,56" },
+    { theme: "library", color: "#f5b942", d: "M705,46 Q635,148 500,56" },
+    { theme: "train", color: "#c084fc", d: "M905,40 Q820,175 500,56" }
+  ];
+
+  for (const s of streams) {
+    svg.append(
+      svgEl("path", {
+        class: `cave-light-stream cave-light-stream--${s.theme}`,
+        d: s.d,
+        pathLength: "1000",
+        fill: "none",
+        stroke: s.color,
+        "stroke-width": "7",
+        "stroke-linecap": "round"
+      })
+    );
+  }
+
+  // Silver-white convergence burst at the base of the Fifth Door
+  svg.append(
+    svgEl("circle", {
+      class: "cave-stream-convergence",
+      cx: "500",
+      cy: "56",
+      r: "24",
+      fill: "#f8fafc"
+    })
+  );
+
+  return svg;
+}
+
 function createFinalSanctumDoor({ settings, completedIds, finalUnlocked, onEnterFinal, onInspect, onLeave }) {
   const finalDoor = document.createElement("button");
   finalDoor.type = "button";
   finalDoor.dataset.finalDoor = "true";
   finalDoor.dataset.unlocked = String(finalUnlocked);
   finalDoor.disabled = !finalUnlocked;
+  finalDoor.setAttribute("aria-disabled", String(!finalUnlocked));
   finalDoor.setAttribute(
     "aria-label",
     finalUnlocked
-      ? "The Final Door — Open"
-      : `Sealed Centre Door — ${completedIds.length} of ${settings.length} fragments restored`
+      ? "THE FINAL DOOR — Unlocked. Step through to the final choice."
+      : `THE FINAL DOOR — Sealed. Four memories. One truth. ${completedIds.length} of ${settings.length} completed.`
   );
   finalDoor.className = finalUnlocked
-    ? "hub-door hub-final-door cave-door cave-final-door is-unlocked"
-    : "hub-door hub-final-door cave-door cave-final-door is-sealed";
+    ? "hub-door hub-final-door cave-door cave-final-door sealed-monolith is-unlocked"
+    : "hub-door hub-final-door cave-door cave-final-door sealed-monolith is-sealed";
 
-  const frame = document.createElement("span");
-  frame.className = "cave-door-frame";
-  frame.setAttribute("aria-hidden", "true");
+  const aura = document.createElement("span");
+  aura.className = "final-monolith-aura";
+  aura.setAttribute("aria-hidden", "true");
 
-  const portal = document.createElement("span");
-  portal.className = "cave-door-portal";
-  frame.append(portal);
+  const archShell = document.createElement("span");
+  archShell.className = "final-monolith-arch";
+  archShell.setAttribute("aria-hidden", "true");
+  archShell.append(buildFinalSealedDoorArtwork());
 
-  const content = document.createElement("span");
-  content.className = "cave-door-content";
+  const reflection = document.createElement("span");
+  reflection.className = "final-monolith-reflection";
+  reflection.setAttribute("aria-hidden", "true");
 
-  const emblem = document.createElement("span");
-  emblem.className = "cave-door-emblem";
-  emblem.textContent = finalUnlocked ? "✦" : "◈";
-  emblem.setAttribute("aria-hidden", "true");
+  const plate = document.createElement("span");
+  plate.className = "final-monolith-plate";
+
+  const titleRow = document.createElement("span");
+  titleRow.className = "final-monolith-title-row";
+
+  if (!finalUnlocked) {
+    const lockBadge = document.createElement("span");
+    lockBadge.className = "final-lock-badge";
+    lockBadge.setAttribute("aria-hidden", "true");
+    lockBadge.textContent = "🔒";
+    titleRow.append(lockBadge);
+  }
 
   const label = document.createElement("span");
-  label.className = "cave-door-label";
-  label.textContent = finalUnlocked ? "THE FINAL DOOR" : "SEALED SANCTUM";
+  label.className = "final-monolith-title";
+  label.textContent = "THE FINAL DOOR";
+  titleRow.append(label);
+
+  const hint = document.createElement("span");
+  hint.className = "final-monolith-hint";
+  hint.textContent = finalUnlocked
+    ? "Four memories. One truth. Step through."
+    : "Four memories. One truth.";
 
   const runeSockets = document.createElement("span");
   runeSockets.className = "cave-rune-sockets";
@@ -940,21 +1181,15 @@ function createFinalSanctumDoor({ settings, completedIds, finalUnlocked, onEnter
     const lit = completedIds.includes(setting.id);
     const socket = document.createElement("span");
     socket.className = lit ? "cave-rune-socket is-lit" : "cave-rune-socket";
-    socket.style.setProperty("--rune-color", THEME_ACCENTS[setting.theme] ?? "var(--accent)");
+    socket.style.setProperty("--rune-color", THEME_ACCENTS[setting.theme] ?? "#e2e8f0");
     runeSockets.append(socket);
   }
 
-  const status = document.createElement("span");
-  status.className = "cave-door-status";
-  status.textContent = finalUnlocked
-    ? "Step Through"
-    : `${completedIds.length} / ${settings.length} fragments`;
-
-  content.append(emblem, label, runeSockets, status);
-  finalDoor.append(frame, content);
+  plate.append(titleRow, hint, runeSockets);
+  finalDoor.append(aura, archShell, reflection, plate);
 
   if (finalUnlocked) {
-    const finalWhisper = "Four fragments glow in the stone. Step through to face what remains.";
+    const finalWhisper = "Four memories. One truth. The ancient black stone stands open.";
     finalDoor.addEventListener("click", () => {
       if (isDoorTransitionActive()) return;
       onEnterFinal(finalDoor, "final");
@@ -1073,8 +1308,7 @@ export function createHubDoors({
       }
     }
 
-    activeTransitionTimer = setTimeout(() => {
-      activeTransitionTimer = null;
+    scheduleTransitionStep(() => {
       commitNavigation();
     }, duration);
   };
@@ -1104,16 +1338,15 @@ export function createHubDoors({
     );
   });
 
-  gallery.append(
-    createFinalSanctumDoor({
-      settings,
-      completedIds,
-      finalUnlocked,
-      onEnterFinal: handleEnterFinal,
-      onInspect: setCavernFocus,
-      onLeave: resetCavernFocus
-    })
-  );
+  const finalDoorEl = createFinalSanctumDoor({
+    settings,
+    completedIds,
+    finalUnlocked,
+    onEnterFinal: handleEnterFinal,
+    onInspect: setCavernFocus,
+    onLeave: resetCavernFocus
+  });
+  gallery.append(finalDoorEl);
 
   rightSettings.forEach((setting, index) => {
     gallery.append(
@@ -1128,6 +1361,78 @@ export function createHubDoors({
     );
   });
 
-  stage.append(gallery, whisperBar);
+  const floorStreams = createFloorLightStreams();
+  stage.append(gallery, floorStreams, whisperBar);
+
+  if (!finalUnlocked) {
+    hasPlayedFinalUnlockSequence = false;
+  } else if (!hasPlayedFinalUnlockSequence) {
+    // Cinematic unlocking sequence triggered strictly when existing engine logic confirms all 4 memories are complete.
+    hasPlayedFinalUnlockSequence = true;
+    gallery.dataset.transitioning = "true";
+    gallery.setAttribute("aria-busy", "true");
+
+    const reduced = isMotionReduced();
+    scheduleTransitionStep(() => {
+      const hubMain = stage.closest("main.hub-screen");
+      if (!hubMain || !stage.isConnected) return;
+
+      stopDoorAmbience();
+      playFinalUnlockSequenceSound();
+      hubMain.dataset.activeTheme = "final";
+      hubMain.classList.add("is-unlocking-final");
+      whisperText.textContent = "Four memories. One truth. The cavern begins to tremble...";
+
+      if (reduced) {
+        hubMain.classList.add("is-streams-flowing", "is-symbols-ignited", "is-final-opening");
+        finalDoorEl.classList.add("is-selected");
+        const veil = document.createElement("div");
+        veil.className = "cave-transition-veil cave-transition-veil--final is-active";
+        veil.setAttribute("aria-hidden", "true");
+        hubMain.append(veil);
+        scheduleTransitionStep(() => onEnterFinal(), 420);
+        return;
+      }
+
+      // Beat 1: Subtle cave rumble
+      hubMain.classList.add("is-cave-rumble");
+
+      // Beat 2: Four coloured light streams travel across the cave floor toward the Fifth Door
+      scheduleTransitionStep(() => {
+        if (!stage.isConnected) return;
+        hubMain.classList.add("is-streams-flowing");
+        whisperText.textContent = "Four streams of light converge across the stone...";
+      }, 450);
+
+      // Beat 3: All four streams converge -> engraved symbols illuminate & cave shakes gently
+      scheduleTransitionStep(() => {
+        if (!stage.isConnected) return;
+        hubMain.classList.add("is-symbols-ignited", "is-cave-shake");
+        whisperText.textContent = "The ancient seal breaks.";
+      }, 1650);
+
+      // Beat 4: Colossal black stone door slowly opens & reveals silver radiance
+      scheduleTransitionStep(() => {
+        if (!stage.isConnected) return;
+        hubMain.classList.remove("is-cave-rumble", "is-cave-shake");
+        hubMain.classList.add("is-final-opening");
+        finalDoorEl.classList.add("is-selected");
+
+        const veil = document.createElement("div");
+        veil.className = "cave-transition-veil cave-transition-veil--final";
+        veil.setAttribute("aria-hidden", "true");
+        hubMain.append(veil);
+        void veil.offsetWidth;
+        veil.classList.add("is-active");
+      }, 2500);
+
+      // Beat 5: Reveal the existing final choice smoothly
+      scheduleTransitionStep(() => {
+        if (!stage.isConnected) return;
+        onEnterFinal();
+      }, 3850);
+    }, 520);
+  }
+
   return stage;
 }

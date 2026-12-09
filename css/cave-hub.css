@@ -501,9 +501,9 @@ main.hub-screen.title-screen {
 
 @media (min-width: 900px) {
   .cave-arch-gallery {
-    /* Four large architectural doorways flanking the central sealed sanctum */
-    grid-template-columns: minmax(0, 1.12fr) minmax(0, 1.15fr) minmax(0, 0.86fr) minmax(0, 1.15fr) minmax(0, 1.12fr);
-    gap: clamp(0.75rem, 1.6vw, 1.45rem);
+    /* Four memory doorways flanking the enormous ancient black stone Fifth Door */
+    grid-template-columns: minmax(0, 0.98fr) minmax(0, 1.02fr) minmax(0, 1.48fr) minmax(0, 1.02fr) minmax(0, 0.98fr);
+    gap: clamp(0.65rem, 1.4vw, 1.25rem);
     align-items: end;
     transform: translate3d(calc(var(--px) * -0.35), calc(var(--py) * -0.25), 0);
     transition: transform 0.28s ease-out;
@@ -1082,11 +1082,11 @@ main.hub-screen.title-screen {
 }
 
 /* ==========================================================================
-   Monumental Central Sealed / Unlocked Final Sanctum Door
+   THE FIFTH DOOR: Enormous Ancient Black Stone Sealed Monolith
    ========================================================================== */
 
-.cave-final-door.hub-final-door {
-  --door-accent: #8b7cf6;
+.cave-final-door.sealed-monolith {
+  --door-accent: #e2e8f0;
 
   position: relative;
   display: flex;
@@ -1094,170 +1094,361 @@ main.hub-screen.title-screen {
   align-items: center;
   justify-content: flex-end;
   grid-column: 1 / -1;
-  order: 10;
-  min-height: 210px;
-  border-radius: 999px 999px 12px 12px;
-  padding: 1rem 0.75rem 1.05rem;
-  border: 2px solid rgba(148, 152, 180, 0.22);
-  border-bottom-color: rgba(15, 16, 24, 0.9);
-  background:
-    radial-gradient(ellipse 90% 80% at 50% 25%, rgba(30, 32, 44, 0.55), rgba(6, 7, 11, 0.92) 78%),
-    linear-gradient(180deg, rgba(22, 23, 32, 0.86) 0%, rgba(7, 8, 13, 0.95) 100%);
-  box-shadow:
-    0 20px 38px rgba(0, 0, 0, 0.8),
-    0 0 0 4px rgba(8, 9, 14, 0.72),
-    inset 0 3px 10px rgba(255, 255, 255, 0.06),
-    inset 0 -22px 32px rgba(0, 0, 0, 0.85);
+  order: -1;
+  width: 100%;
+  min-height: 295px;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
   color: var(--text);
   text-align: center;
-  cursor: pointer;
   overflow: visible;
-  transition: transform 0.38s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.35s ease, box-shadow 0.4s ease;
+  transition: transform 0.5s cubic-bezier(0.22, 1, 0.36, 1), filter 0.45s ease;
 }
 
 @media (min-width: 900px) {
-  .cave-final-door.hub-final-door {
+  .cave-final-door.sealed-monolith {
     grid-column: auto;
     order: 0;
-    min-height: clamp(230px, 34vh, 320px);
-    margin-bottom: 1.5rem;
-  }
-
-  .cave-final-door.hub-final-door.is-unlocked {
-    min-height: clamp(285px, 42vh, 385px);
+    /* Much larger than the four memory entrances */
+    min-height: clamp(325px, 49vh, 455px);
   }
 }
 
-.cave-final-door .cave-door-frame {
+.cave-final-door.sealed-monolith.is-sealed {
+  cursor: not-allowed;
+}
+
+.cave-final-door.sealed-monolith.is-unlocked {
+  cursor: pointer;
+}
+
+.cave-final-door.sealed-monolith:focus-visible {
+  outline: 2px solid rgba(248, 250, 252, 0.85);
+  outline-offset: 8px;
+  border-radius: 16px;
+}
+
+/* Very faint white/silver aura while sealed; intensifies dramatically on unlock */
+.final-monolith-aura {
   position: absolute;
-  inset: 9px 9px 10px;
-  border-radius: 999px 999px 6px 6px;
-  border: 1px solid rgba(255, 255, 255, 0.06);
-  background: radial-gradient(ellipse 80% 68% at 50% 42%, color-mix(in srgb, var(--door-accent) 28%, rgba(10, 12, 20, 0.4)), rgba(4, 5, 9, 0.95) 78%);
-  box-shadow: inset 0 10px 24px rgba(0, 0, 0, 0.9);
+  inset: -6% -8% 10%;
+  border-radius: 50% 50% 20% 20%;
+  background: radial-gradient(
+    ellipse 64% 68% at 50% 48%,
+    rgba(226, 232, 240, 0.12) 0%,
+    rgba(148, 163, 184, 0.05) 48%,
+    transparent 76%
+  );
+  filter: blur(22px);
+  opacity: 0.45;
   pointer-events: none;
-  overflow: hidden;
+  z-index: 0;
+  transition: opacity 0.8s ease, transform 0.8s ease, filter 0.8s ease;
 }
 
-.cave-final-door .cave-door-portal {
-  position: absolute;
-  inset: 0;
-  background:
-    radial-gradient(circle at 50% 40%, color-mix(in srgb, var(--door-accent) 44%, transparent) 0%, transparent 60%),
-    linear-gradient(180deg, transparent 22%, color-mix(in srgb, var(--door-accent) 24%, transparent) 100%);
-  opacity: 0.72;
-  animation: cave-portal-breathe 5s ease-in-out infinite;
-}
-
-@keyframes cave-portal-breathe {
-  0%, 100% { opacity: 0.58; transform: scale(1); }
-  50% { opacity: 0.92; transform: scale(1.05); }
-}
-
-.cave-final-door .cave-door-content {
+.final-monolith-arch {
   position: relative;
   z-index: 2;
+  display: block;
+  width: 100%;
+  max-width: 285px;
+  aspect-ratio: 2 / 3;
+  overflow: visible;
+  filter: drop-shadow(0 24px 36px rgba(0, 0, 0, 0.96));
+  transition: filter 0.7s ease;
+}
+
+.door-art--final {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+/* Initial sealed state: almost invisible in the darkness with very faint silver glow */
+.final-door-radiance {
+  opacity: 0.04;
+  transition: opacity 0.9s ease;
+}
+
+.final-stone-symbols {
+  opacity: 0.14;
+  transition: opacity 0.85s ease, filter 0.85s ease;
+}
+
+.final-stone-seam {
+  opacity: 0.16;
+  transition: opacity 0.85s ease, filter 0.85s ease;
+}
+
+.final-lock-sigil {
+  opacity: 0.44;
+  transition: opacity 0.7s ease, transform 0.7s ease, filter 0.7s ease;
+  transform-origin: 120px 178px;
+}
+
+.final-stone-leaf {
+  transition: transform 1.25s cubic-bezier(0.22, 0.82, 0.28, 1), opacity 1.1s ease;
+}
+
+.final-monolith-reflection {
+  position: absolute;
+  left: 6%;
+  right: 6%;
+  bottom: -24px;
+  height: 44px;
+  border-radius: 50%;
+  background: radial-gradient(
+    ellipse 64% 72% at 50% 18%,
+    rgba(226, 232, 240, 0.16) 0%,
+    rgba(148, 163, 184, 0.06) 52%,
+    transparent 82%
+  );
+  filter: blur(12px);
+  opacity: 0.4;
+  pointer-events: none;
+  z-index: 1;
+  transition: opacity 0.7s ease, transform 0.7s ease;
+}
+
+/* Monumental threshold nameplate */
+.final-monolith-plate {
+  position: relative;
+  z-index: 4;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 0.4rem;
-  width: 100%;
-  padding-top: 1rem;
+  gap: 0.22rem;
+  margin-top: 0.35rem;
+  pointer-events: none;
 }
 
-.cave-final-door .cave-door-emblem {
-  display: grid;
-  place-items: center;
-  width: 2.6rem;
-  height: 2.6rem;
-  border-radius: 9999px;
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  background: rgba(8, 9, 16, 0.85);
-  font-size: 1.15rem;
-  line-height: 1;
+.final-monolith-title-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.38rem;
 }
 
-.cave-final-door .cave-door-label {
+.final-lock-badge {
+  font-size: 0.72rem;
+  opacity: 0.65;
+  filter: grayscale(1) brightness(1.3);
+}
+
+.final-monolith-title {
   font-family: "Lora", Georgia, serif;
-  font-size: 0.78rem;
+  font-size: clamp(0.84rem, 1.15vw, 1rem);
   font-weight: 600;
-  letter-spacing: 0.14em;
+  letter-spacing: 0.22em;
   text-transform: uppercase;
-  color: rgba(244, 242, 250, 0.88);
-  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.95);
+  color: rgba(226, 232, 240, 0.72);
+  text-shadow:
+    0 2px 14px rgba(0, 0, 0, 0.98),
+    0 0 18px rgba(226, 232, 240, 0.24);
+  white-space: nowrap;
 }
 
-.cave-final-door .cave-door-status {
-  font-size: 0.6rem;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  padding: 0.16rem 0.5rem;
-  border-radius: 9999px;
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  background: rgba(5, 6, 11, 0.72);
-  color: rgba(232, 230, 244, 0.78);
+.final-monolith-hint {
+  font-family: "Lora", Georgia, serif;
+  font-style: italic;
+  font-size: 0.72rem;
+  letter-spacing: 0.04em;
+  color: rgba(203, 213, 225, 0.58);
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.98);
 }
 
-.cave-final-door.is-unlocked:hover,
-.cave-final-door.is-unlocked:focus-visible {
-  transform: translateY(-6px) scale(1.03);
-  border-color: #ffffff;
+/* Unlocked Fifth Door state */
+.cave-final-door.sealed-monolith.is-unlocked .final-monolith-aura {
+  opacity: 0.85;
+  background: radial-gradient(
+    ellipse 66% 70% at 50% 48%,
+    rgba(248, 250, 252, 0.32) 0%,
+    rgba(196, 181, 253, 0.16) 50%,
+    transparent 78%
+  );
 }
 
-.cave-final-door.is-sealed {
-  cursor: not-allowed;
-  border-color: rgba(148, 152, 180, 0.22);
+.cave-final-door.sealed-monolith.is-unlocked .final-stone-symbols {
+  opacity: 0.78;
+  filter: drop-shadow(0 0 6px rgba(248, 250, 252, 0.65));
+}
+
+.cave-final-door.sealed-monolith.is-unlocked .final-stone-seam {
   opacity: 0.9;
+  filter: drop-shadow(0 0 8px #ffffff);
 }
 
-.cave-final-door.is-sealed .cave-door-frame {
-  background:
-    repeating-linear-gradient(
-      135deg,
-      rgba(255, 255, 255, 0.024) 0 2px,
-      transparent 2px 13px
-    ),
-    radial-gradient(ellipse 75% 60% at 50% 42%, rgba(96, 88, 134, 0.18), rgba(5, 5, 10, 0.97) 78%);
+.cave-final-door.sealed-monolith.is-unlocked .final-monolith-title {
+  color: #f8fafc;
+  text-shadow: 0 0 22px rgba(248, 250, 252, 0.65);
 }
 
-.cave-final-door.is-sealed .cave-door-portal {
-  animation: none;
-  opacity: 0.2;
+.cave-final-door.sealed-monolith.is-unlocked:hover,
+.cave-final-door.sealed-monolith.is-unlocked:focus-visible {
+  transform: translateY(-6px) scale(1.03);
 }
 
-.cave-final-door.is-sealed::after {
-  opacity: 0.22;
+.cave-final-door.sealed-monolith.is-unlocked:hover .final-monolith-arch,
+.cave-final-door.sealed-monolith.is-unlocked:focus-visible .final-monolith-arch {
+  filter:
+    drop-shadow(0 24px 36px rgba(0, 0, 0, 0.95))
+    drop-shadow(0 0 26px rgba(248, 250, 252, 0.55));
 }
 
-.cave-final-door.is-unlocked {
-  --door-accent: #c4b5fd;
-  border-width: 2px;
-  border-color: color-mix(in srgb, var(--accent) 85%, #ffffff);
-  box-shadow:
-    0 24px 50px rgba(0, 0, 0, 0.85),
-    0 0 42px color-mix(in srgb, var(--accent) 45%, transparent),
-    inset 0 0 28px color-mix(in srgb, var(--accent) 28%, transparent);
+/* ==========================================================================
+   Cinematic Fifth Door Unlocking Sequence (Streams, Symbols, Shake & Opening)
+   ========================================================================== */
+
+.cave-floor-streams {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 1.25rem;
+  width: 100%;
+  height: 165px;
+  pointer-events: none;
+  z-index: 6;
+  opacity: 0;
+  transition: opacity 0.45s ease;
 }
 
-.cave-final-door.is-unlocked .cave-door-frame {
-  background:
-    radial-gradient(
-      ellipse 78% 70% at 50% 42%,
-      color-mix(in srgb, var(--accent) 48%, rgba(255, 248, 225, 0.3)),
-      rgba(8, 7, 18, 0.92) 78%
-    );
+.cave-light-stream {
+  stroke-dasharray: 1000;
+  stroke-dashoffset: 1000;
+  opacity: 0;
+  transition: stroke-dashoffset 1.25s cubic-bezier(0.25, 0.8, 0.25, 1), opacity 0.4s ease;
 }
 
-.cave-final-door.is-unlocked .cave-door-emblem {
-  width: 3.5rem;
-  height: 3.5rem;
-  font-size: 1.65rem;
-  box-shadow:
-    0 0 30px color-mix(in srgb, var(--accent) 72%, #fff7d6),
-    inset 0 0 12px rgba(255, 255, 255, 0.28);
+.cave-light-stream--ship { filter: drop-shadow(0 0 10px #38bdf8); }
+.cave-light-stream--hospital { filter: drop-shadow(0 0 10px #6ee7b7); }
+.cave-light-stream--library { filter: drop-shadow(0 0 10px #f5b942); }
+.cave-light-stream--train { filter: drop-shadow(0 0 10px #c084fc); }
+
+.cave-stream-convergence {
+  opacity: 0;
+  transform-origin: 500px 56px;
+  transform: scale(0.25);
+  filter: drop-shadow(0 0 18px #ffffff);
+  transition: opacity 0.55s ease, transform 0.65s ease;
 }
 
-/* Four carved diamond rune sockets on the Centre Door */
+main.hub-screen.is-streams-flowing .cave-floor-streams {
+  opacity: 1;
+}
+
+main.hub-screen.is-streams-flowing .cave-light-stream {
+  stroke-dashoffset: 0;
+  opacity: 0.92;
+}
+
+main.hub-screen.is-symbols-ignited .cave-stream-convergence {
+  opacity: 0.95;
+  transform: scale(1.65);
+}
+
+/* Beat 1: Subtle cave rumble */
+main.hub-screen.is-cave-rumble .cave-world-bg,
+main.hub-screen.is-cave-rumble .cave-stage {
+  animation: cave-subtle-rumble 0.22s linear infinite;
+}
+
+/* Beat 3: Gentle cave shake when all four streams converge and ignite the symbols */
+main.hub-screen.is-cave-shake .cave-world-bg,
+main.hub-screen.is-cave-shake .cave-stage {
+  animation: cave-gentle-shake 0.16s ease-in-out infinite;
+}
+
+main.hub-screen.is-symbols-ignited .final-stone-symbols {
+  opacity: 1;
+  filter: drop-shadow(0 0 12px #ffffff) drop-shadow(0 0 22px rgba(226, 232, 240, 0.85));
+}
+
+main.hub-screen.is-symbols-ignited .final-stone-seam {
+  opacity: 1;
+  filter: drop-shadow(0 0 14px #ffffff);
+}
+
+main.hub-screen.is-symbols-ignited .final-lock-sigil {
+  opacity: 1;
+  filter: drop-shadow(0 0 14px #ffffff);
+}
+
+main.hub-screen.is-symbols-ignited .final-monolith-aura {
+  opacity: 1;
+  transform: scale(1.3);
+}
+
+/* Beat 4: Colossal black stone door slowly parts open */
+main.hub-screen.is-final-opening .cave-hub-header,
+main.hub-screen.is-final-opening .cave-lower-grid,
+main.hub-screen.is-final-opening [data-utility-bar="true"],
+main.hub-screen.is-final-opening .ancient-door {
+  opacity: 0.08;
+  transition: opacity 0.8s ease;
+}
+
+main.hub-screen.is-final-opening .cave-stage {
+  transform: scale(1.26) translateY(14px);
+  transition: transform 1.25s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+main.hub-screen.is-final-opening .cave-world-bg {
+  transform: scale(1.14);
+  transition: transform 1.25s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+main.hub-screen.is-final-opening .final-door-radiance,
+main.hub-screen.is-entering-door .sealed-monolith.is-selected .final-door-radiance {
+  opacity: 1;
+}
+
+main.hub-screen.is-final-opening .final-lock-sigil,
+main.hub-screen.is-entering-door .sealed-monolith.is-selected .final-lock-sigil {
+  opacity: 0;
+  transform: scale(1.35);
+}
+
+main.hub-screen.is-final-opening .final-stone-leaf--left,
+main.hub-screen.is-entering-door .sealed-monolith.is-selected .final-stone-leaf--left {
+  transform: translateX(-68px);
+  opacity: 0.72;
+}
+
+main.hub-screen.is-final-opening .final-stone-leaf--right,
+main.hub-screen.is-entering-door .sealed-monolith.is-selected .final-stone-leaf--right {
+  transform: translateX(68px);
+  opacity: 0.72;
+}
+
+.cave-transition-veil--final {
+  background: radial-gradient(
+    circle at 50% 48%,
+    rgba(248, 250, 252, 0.92) 0%,
+    rgba(203, 213, 225, 0.55) 38%,
+    rgba(8, 9, 16, 0.98) 84%,
+    #030307 100%
+  );
+}
+
+@keyframes cave-subtle-rumble {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  25% { transform: translate3d(-1px, 0.8px, 0); }
+  50% { transform: translate3d(1px, -0.6px, 0); }
+  75% { transform: translate3d(-0.6px, -0.8px, 0); }
+}
+
+@keyframes cave-gentle-shake {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  20% { transform: translate3d(-3px, 2px, 0); }
+  45% { transform: translate3d(3px, -2px, 0); }
+  70% { transform: translate3d(-2px, -1.5px, 0); }
+  85% { transform: translate3d(2px, 1.5px, 0); }
+}
+
+/* Four carved diamond rune sockets on the Fifth Door */
 .cave-rune-sockets {
   display: flex;
   align-items: center;
@@ -1620,8 +1811,17 @@ main.scene-enter-fade {
 
   main.hub-screen.is-entering-door .cave-stage,
   main.hub-screen.is-entering-door .cave-world-bg,
-  main.hub-screen.is-entering-door .cave-world-fore {
+  main.hub-screen.is-entering-door .cave-world-fore,
+  main.hub-screen.is-final-opening .cave-stage,
+  main.hub-screen.is-final-opening .cave-world-bg {
     transform: none;
+  }
+
+  main.hub-screen.is-cave-rumble .cave-world-bg,
+  main.hub-screen.is-cave-rumble .cave-stage,
+  main.hub-screen.is-cave-shake .cave-world-bg,
+  main.hub-screen.is-cave-shake .cave-stage {
+    animation: none;
   }
 
   .cave-world-fog--back,
@@ -1684,8 +1884,17 @@ body[data-reduced-motion="true"] main.scene-enter-fade {
 
 body[data-reduced-motion="true"] main.hub-screen.is-entering-door .cave-stage,
 body[data-reduced-motion="true"] main.hub-screen.is-entering-door .cave-world-bg,
-body[data-reduced-motion="true"] main.hub-screen.is-entering-door .cave-world-fore {
+body[data-reduced-motion="true"] main.hub-screen.is-entering-door .cave-world-fore,
+body[data-reduced-motion="true"] main.hub-screen.is-final-opening .cave-stage,
+body[data-reduced-motion="true"] main.hub-screen.is-final-opening .cave-world-bg {
   transform: none;
+}
+
+body[data-reduced-motion="true"] main.hub-screen.is-cave-rumble .cave-world-bg,
+body[data-reduced-motion="true"] main.hub-screen.is-cave-rumble .cave-stage,
+body[data-reduced-motion="true"] main.hub-screen.is-cave-shake .cave-world-bg,
+body[data-reduced-motion="true"] main.hub-screen.is-cave-shake .cave-stage {
+  animation: none;
 }
 
 body[data-reduced-motion="true"] .cave-world-fog--back,
