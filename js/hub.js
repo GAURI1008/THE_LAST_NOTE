@@ -57,17 +57,18 @@ const THEME_ACCENTS = {
 };
 
 const MOTE_SEEDS = [
-  { x: "9%", y: "76%", size: "2.5px", dur: "11s", delay: "-2s", dx: "16px" },
-  { x: "18%", y: "52%", size: "2px", dur: "13s", delay: "-5s", dx: "-12px" },
-  { x: "27%", y: "68%", size: "3px", dur: "10s", delay: "-1s", dx: "14px" },
-  { x: "38%", y: "82%", size: "2.5px", dur: "12s", delay: "-4s", dx: "-10px" },
-  { x: "48%", y: "60%", size: "3px", dur: "11.5s", delay: "-7s", dx: "12px" },
-  { x: "57%", y: "74%", size: "2.5px", dur: "10.5s", delay: "-3s", dx: "-14px" },
-  { x: "68%", y: "55%", size: "2px", dur: "14s", delay: "-6s", dx: "10px" },
-  { x: "78%", y: "78%", size: "3px", dur: "9.5s", delay: "-8s", dx: "-12px" },
-  { x: "89%", y: "64%", size: "2.5px", dur: "12.5s", delay: "-2.5s", dx: "8px" },
-  { x: "42%", y: "34%", size: "2px", dur: "15s", delay: "-9s", dx: "7px" },
-  { x: "61%", y: "32%", size: "2px", dur: "13.5s", delay: "-4.5s", dx: "-9px" }
+  { x: "9%", y: "76%", size: "2.5px", dur: "11s", delay: "-2s", dx: "16px", tier: 1 },
+  { x: "18%", y: "52%", size: "2px", dur: "13s", delay: "-5s", dx: "-12px", tier: 2 },
+  { x: "27%", y: "68%", size: "3px", dur: "10s", delay: "-1s", dx: "14px", tier: 3 },
+  { x: "38%", y: "82%", size: "2.5px", dur: "12s", delay: "-4s", dx: "-10px", tier: 4 },
+  { x: "48%", y: "60%", size: "3px", dur: "11.5s", delay: "-7s", dx: "12px", tier: 5 },
+  { x: "57%", y: "74%", size: "2.5px", dur: "10.5s", delay: "-3s", dx: "-14px", tier: 6 },
+  { x: "68%", y: "55%", size: "2px", dur: "14s", delay: "-6s", dx: "10px", tier: 1 },
+  { x: "78%", y: "78%", size: "3px", dur: "9.5s", delay: "-8s", dx: "-12px", tier: 2 },
+  { x: "89%", y: "64%", size: "2.5px", dur: "12.5s", delay: "-2.5s", dx: "8px", tier: 3 },
+  { x: "42%", y: "34%", size: "2px", dur: "15s", delay: "-9s", dx: "7px", tier: 4 },
+  { x: "61%", y: "32%", size: "2px", dur: "13.5s", delay: "-4.5s", dx: "-9px", tier: 5 },
+  { x: "24%", y: "36%", size: "2.5px", dur: "14.5s", delay: "-6.5s", dx: "9px", tier: 6 }
 ];
 
 function isMotionReduced() {
@@ -95,6 +96,7 @@ function createCaveMotes() {
   for (const seed of MOTE_SEEDS) {
     const mote = document.createElement("span");
     mote.className = "cave-mote";
+    mote.dataset.moteTier = String(seed.tier);
     mote.style.setProperty("--mote-x", seed.x);
     mote.style.setProperty("--mote-y", seed.y);
     mote.style.setProperty("--mote-size", seed.size);
@@ -105,6 +107,71 @@ function createCaveMotes() {
   }
 
   return container;
+}
+
+/**
+ * Subtle bioluminescent veins, crystal glints, and ancient etched wall marks.
+ * Six tiers correspond to the six memories; as memories are spent, these
+ * small cave-wall details progressively fade away from the cavern.
+ */
+function createCaveWallDetails() {
+  const svg = svgEl("svg", {
+    class: "cave-world-details",
+    viewBox: "0 0 1600 900",
+    preserveAspectRatio: "xMidYMid slice",
+    "aria-hidden": "true"
+  });
+
+  // Tier 1: Upper-left bioluminescent mineral vein & crystal glint
+  const tier1 = svgEl("g", { class: "cave-wall-detail", "data-detail-tier": "1" });
+  tier1.append(
+    svgEl("path", { d: "M128,170 Q158,212 146,266 Q162,298 152,334", fill: "none", stroke: "#d8c8a0", "stroke-width": "1.2", opacity: "0.42" }),
+    svgEl("circle", { cx: "148", cy: "222", r: "2.4", fill: "#f5e6be", opacity: "0.7" }),
+    svgEl("circle", { cx: "154", cy: "294", r: "1.8", fill: "#e6d3a7", opacity: "0.55" })
+  );
+
+  // Tier 2: Upper-right etched memory constellation & mineral flecks
+  const tier2 = svgEl("g", { class: "cave-wall-detail", "data-detail-tier": "2" });
+  tier2.append(
+    svgEl("path", { d: "M1452,188 L1420,224 L1444,264 L1412,306", fill: "none", stroke: "#d9c9a6", "stroke-width": "1.1", "stroke-dasharray": "4 5", opacity: "0.4" }),
+    svgEl("circle", { cx: "1420", cy: "224", r: "2.2", fill: "#f7ecd0", opacity: "0.68" }),
+    svgEl("circle", { cx: "1444", cy: "264", r: "2", fill: "#e6d3a7", opacity: "0.58" })
+  );
+
+  // Tier 3: High cavern ceiling stalactite shimmer points
+  const tier3 = svgEl("g", { class: "cave-wall-detail", "data-detail-tier": "3" });
+  tier3.append(
+    svgEl("path", { d: "M535,66 L542,102 L549,68", fill: "none", stroke: "#d9c89e", "stroke-width": "1.1", opacity: "0.36" }),
+    svgEl("path", { d: "M1044,72 L1051,108 L1058,74", fill: "none", stroke: "#d9c89e", "stroke-width": "1.1", opacity: "0.36" }),
+    svgEl("circle", { cx: "542", cy: "104", r: "2", fill: "#f7ecd0", opacity: "0.65" }),
+    svgEl("circle", { cx: "1051", cy: "110", r: "2", fill: "#f7ecd0", opacity: "0.65" })
+  );
+
+  // Tier 4: Left mid-wall carved tally marks & faint glowing moss filament
+  const tier4 = svgEl("g", { class: "cave-wall-detail", "data-detail-tier": "4" });
+  tier4.append(
+    svgEl("path", { d: "M96,460 L104,484 M108,458 L116,482 M120,460 L128,484 M92,474 L132,468", fill: "none", stroke: "#e5d5b0", "stroke-width": "1.1", opacity: "0.38" }),
+    svgEl("path", { d: "M108,522 Q128,554 114,590", fill: "none", stroke: "#c7d4e8", "stroke-width": "1", opacity: "0.32" })
+  );
+
+  // Tier 5: Right mid-wall carved spiral & mineral shimmer
+  const tier5 = svgEl("g", { class: "cave-wall-detail", "data-detail-tier": "5" });
+  tier5.append(
+    svgEl("path", { d: "M1476,476 A14,14 0 1,1 1462,490 A8,8 0 1,1 1470,482", fill: "none", stroke: "#e5d5b0", "stroke-width": "1.15", opacity: "0.4" }),
+    svgEl("circle", { cx: "1476", cy: "546", r: "2.1", fill: "#f5e6be", opacity: "0.58" }),
+    svgEl("circle", { cx: "1460", cy: "564", r: "1.6", fill: "#d9c89e", opacity: "0.48" })
+  );
+
+  // Tier 6: Upper central keystone halo & distant rock fissures
+  const tier6 = svgEl("g", { class: "cave-wall-detail", "data-detail-tier": "6" });
+  tier6.append(
+    svgEl("path", { d: "M752,118 Q800,96 848,118", fill: "none", stroke: "#eadcb8", "stroke-width": "1.2", opacity: "0.42" }),
+    svgEl("circle", { cx: "800", cy: "105", r: "2.6", fill: "#fef3c7", opacity: "0.7" }),
+    svgEl("path", { d: "M786,105 L770,105 M814,105 L830,105", fill: "none", stroke: "#eadcb8", "stroke-width": "1", opacity: "0.35" })
+  );
+
+  svg.append(tier1, tier2, tier3, tier4, tier5, tier6);
+  return svg;
 }
 
 function createForegroundParallaxLayer() {
@@ -162,8 +229,41 @@ export function createCaveWorld() {
   const fogFront = document.createElement("div");
   fogFront.className = "cave-world-fog cave-world-fog--front";
 
-  world.append(bg, glow, wallLight, fogBack, createForegroundParallaxLayer(), fogFront, createCaveMotes());
+  world.append(
+    bg,
+    glow,
+    wallLight,
+    createCaveWallDetails(),
+    fogBack,
+    createForegroundParallaxLayer(),
+    fogFront,
+    createCaveMotes()
+  );
   return world;
+}
+
+/**
+ * Derives subtle atmospheric progression properties strictly from actual saved game state
+ * so the cave visibly remembers spent memories and completed doors across reloads.
+ */
+export function applyCaveMemoryState(hubMain, { memories = [], completedIds = [], totalSettings = 4 } = {}) {
+  const totalMemories = memories.length || 6;
+  const spentCount = memories.filter(memory => memory.spent).length;
+  const completedCount = completedIds.length;
+  const drainRatio = Math.min(1, Math.max(0, spentCount / totalMemories));
+  const progressRatio = Math.min(1, Math.max(0, completedCount / Math.max(1, totalSettings)));
+
+  hubMain.dataset.spentCount = String(spentCount);
+  hubMain.dataset.completedCount = String(completedCount);
+
+  // Keep cave brightness above 0.82 even at 6/6 spent so navigation always stays clear.
+  hubMain.style.setProperty("--cave-memory-ratio", (1 - drainRatio).toFixed(3));
+  hubMain.style.setProperty("--cave-brightness", (1.06 - drainRatio * 0.24).toFixed(3));
+  hubMain.style.setProperty("--cave-saturation", (1.08 - drainRatio * 0.34).toFixed(3));
+  hubMain.style.setProperty("--cave-light-scale", (1.18 - drainRatio * 0.54).toFixed(3));
+  hubMain.style.setProperty("--cave-door-glow-scale", (1.16 - drainRatio * 0.38).toFixed(3));
+  hubMain.style.setProperty("--cave-mote-opacity", (1 - drainRatio * 0.7).toFixed(3));
+  hubMain.style.setProperty("--cave-progress-ratio", progressRatio.toFixed(3));
 }
 
 /**
@@ -847,6 +947,14 @@ function createMemoryArchway({ setting, slotIndex, isCompleted, onEnterSetting, 
   }
   archShell.append(createDoorAtmosphereLayers(setting.theme));
 
+  if (isCompleted) {
+    const visitedMark = document.createElement("span");
+    visitedMark.className = "ancient-door-visited-mark";
+    visitedMark.setAttribute("aria-hidden", "true");
+    visitedMark.title = "Visited and restored";
+    archShell.append(visitedMark);
+  }
+
   // Wet ground reflection cast directly onto the cave floor
   const reflection = document.createElement("span");
   reflection.className = `ancient-door-reflection ancient-door-reflection--${setting.theme}`;
@@ -866,7 +974,7 @@ function createMemoryArchway({ setting, slotIndex, isCompleted, onEnterSetting, 
 
   const statusEl = document.createElement("span");
   statusEl.className = "ancient-door-status";
-  statusEl.textContent = isCompleted ? "Restored" : "Enter";
+  statusEl.textContent = isCompleted ? "✦ Restored" : "Enter";
 
   plate.append(titleEl, subtitleEl, statusEl);
   door.append(aura, archShell, reflection, plate);
@@ -1435,4 +1543,258 @@ export function createHubDoors({
   }
 
   return stage;
+}
+
+/* ==========================================================================
+   THE MEMORY INVENTORY — Floating Translucent Memory Fragments
+   ========================================================================== */
+
+function buildMemoryFragmentGlyph(memoryId) {
+  const svg = svgEl("svg", {
+    class: "cave-fragment-glyph",
+    viewBox: "0 0 32 32",
+    "aria-hidden": "true"
+  });
+
+  const strokeAttrs = {
+    fill: "none",
+    stroke: "currentColor",
+    "stroke-width": "1.55",
+    "stroke-linecap": "round",
+    "stroke-linejoin": "round"
+  };
+
+  if (memoryId === "name") {
+    // Engraved seal / identity crest
+    svg.append(
+      svgEl("path", { ...strokeAttrs, d: "M16 4 L25 9.5 L25 22.5 L16 28 L7 22.5 L7 9.5 Z" }),
+      svgEl("circle", { ...strokeAttrs, cx: "16", cy: "14", r: "3.2" }),
+      svgEl("path", { ...strokeAttrs, d: "M11.5 22.5 Q16 18.5 20.5 22.5" })
+    );
+  } else if (memoryId === "devface") {
+    // Warm portrait medallion & twin star glint
+    svg.append(
+      svgEl("circle", { ...strokeAttrs, cx: "16", cy: "16", r: "10.5" }),
+      svgEl("circle", { ...strokeAttrs, cx: "16", cy: "13", r: "3.3" }),
+      svgEl("path", { ...strokeAttrs, d: "M10.5 22.8 Q16 18.2 21.5 22.8" }),
+      svgEl("circle", { cx: "23.5", cy: "8.5", r: "1.3", fill: "currentColor" })
+    );
+  } else if (memoryId === "mum") {
+    // Gentle voice resonance waves
+    svg.append(
+      svgEl("circle", { cx: "9.5", cy: "16", r: "2.3", fill: "currentColor" }),
+      svgEl("path", { ...strokeAttrs, d: "M14.5 11.5 A6.5 6.5 0 0 1 14.5 20.5" }),
+      svgEl("path", { ...strokeAttrs, d: "M18.5 8.5 A10.5 10.5 0 0 1 18.5 23.5" }),
+      svgEl("path", { ...strokeAttrs, d: "M22.5 6 A14 14 0 0 1 22.5 26" })
+    );
+  } else if (memoryId === "rain") {
+    // Luminous raindrop & water ripple
+    svg.append(
+      svgEl("path", { ...strokeAttrs, d: "M16 5 C16 5 9.5 13 9.5 18 A6.5 6.5 0 0 0 22.5 18 C22.5 13 16 5 16 5 Z" }),
+      svgEl("path", { ...strokeAttrs, d: "M13 18.5 A3.2 3.2 0 0 0 16 21.5" }),
+      svgEl("path", { ...strokeAttrs, d: "M8 26.5 Q16 28.5 24 26.5", opacity: "0.7" })
+    );
+  } else if (memoryId === "school") {
+    // Open storybook / first day chime
+    svg.append(
+      svgEl("path", { ...strokeAttrs, d: "M6 9.5 Q11 8 16 11 Q21 8 26 9.5 L26 23.5 Q21 22 16 24.5 Q11 22 6 23.5 Z" }),
+      svgEl("line", { ...strokeAttrs, x1: "16", y1: "11", x2: "16", y2: "24.5" }),
+      svgEl("path", { ...strokeAttrs, d: "M9.5 14 L13 14.8 M19 14.8 L22.5 14", opacity: "0.75" })
+    );
+  } else {
+    // "song" — Graceful hummed musical note & wave
+    svg.append(
+      svgEl("path", { ...strokeAttrs, d: "M13 22 L13 9 L23 7 L23 19.5" }),
+      svgEl("ellipse", { ...strokeAttrs, cx: "10.5", cy: "22.5", rx: "2.8", ry: "2.2" }),
+      svgEl("ellipse", { ...strokeAttrs, cx: "20.5", cy: "20", rx: "2.8", ry: "2.2" }),
+      svgEl("path", { ...strokeAttrs, d: "M13 13 L23 11", opacity: "0.75" })
+    );
+  }
+
+  return svg;
+}
+
+function buildFragmentCracksSvg() {
+  const svg = svgEl("svg", {
+    class: "cave-fragment-cracks",
+    viewBox: "0 0 80 56",
+    preserveAspectRatio: "none",
+    "aria-hidden": "true"
+  });
+
+  svg.append(
+    svgEl("path", {
+      d: "M14 2 L28 19 L22 33 L35 54 M28 19 L46 25 L62 12 M46 25 L54 44 L68 53",
+      fill: "none",
+      stroke: "currentColor",
+      "stroke-width": "1.15",
+      "stroke-linecap": "round",
+      "stroke-linejoin": "round"
+    })
+  );
+
+  return svg;
+}
+
+const FRAGMENT_DUST_SEEDS = [
+  { x: "22%", y: "42%", dx: "-10px", dy: "-18px", delay: "0s" },
+  { x: "44%", y: "28%", dx: "6px", dy: "-22px", delay: "0.4s" },
+  { x: "66%", y: "36%", dx: "12px", dy: "-16px", delay: "0.8s" },
+  { x: "34%", y: "62%", dx: "-8px", dy: "-14px", delay: "1.2s" },
+  { x: "58%", y: "58%", dx: "9px", dy: "-20px", delay: "1.6s" }
+];
+
+/**
+ * Renders the six floating translucent golden/ivory memory fragments near the bottom
+ * of the cave Hub. Always derives directly from actual state.memories without
+ * mutating state or introducing any new memory-spending logic.
+ */
+export function createCaveMemoryInventory(
+  memories,
+  { previouslySpentIds = new Set(), isFirstRender = true } = {}
+) {
+  const section = document.createElement("section");
+  section.className = "cave-memory-inventory";
+  section.setAttribute("aria-label", "Memories");
+
+  const list = document.createElement("div");
+  list.className = "cave-memory-fragments";
+  list.setAttribute("role", "list");
+
+  const newlySpentNames = [];
+
+  memories.forEach((memory, index) => {
+    const fragment = document.createElement("div");
+    const isSpent = Boolean(memory.spent);
+    const newlySpent = isSpent && !isFirstRender && !previouslySpentIds.has(memory.id);
+    if (newlySpent) {
+      newlySpentNames.push(memory.text);
+    }
+
+    fragment.className = [
+      "cave-memory-fragment",
+      isSpent ? "is-spent" : "is-intact",
+      newlySpent ? "is-newly-spent" : ""
+    ].filter(Boolean).join(" ");
+    fragment.setAttribute("role", "listitem");
+    fragment.dataset.memoryId = memory.id;
+    fragment.dataset.spent = String(isSpent);
+    fragment.style.setProperty("--float-delay", `${(-index * 0.85).toFixed(2)}s`);
+    fragment.setAttribute(
+      "aria-label",
+      isSpent ? `${memory.text} — forgotten` : `${memory.text} — intact`
+    );
+
+    const shard = document.createElement("span");
+    shard.className = "cave-fragment-shard";
+    shard.setAttribute("aria-hidden", "true");
+    shard.append(buildMemoryFragmentGlyph(memory.id));
+
+    if (isSpent) {
+      shard.append(buildFragmentCracksSvg());
+      const dustLayer = document.createElement("span");
+      dustLayer.className = "cave-fragment-dissolve";
+      for (const seed of FRAGMENT_DUST_SEEDS) {
+        const mote = document.createElement("span");
+        mote.className = "cave-fragment-dust";
+        mote.style.setProperty("--dust-x", seed.x);
+        mote.style.setProperty("--dust-y", seed.y);
+        mote.style.setProperty("--dust-dx", seed.dx);
+        mote.style.setProperty("--dust-dy", seed.dy);
+        mote.style.setProperty("--dust-delay", seed.delay);
+        dustLayer.append(mote);
+      }
+      shard.append(dustLayer);
+    }
+
+    const label = document.createElement("span");
+    label.className = "cave-fragment-label";
+    label.textContent = memory.text;
+
+    fragment.append(shard, label);
+
+    if (isSpent) {
+      const srStatus = document.createElement("span");
+      srStatus.className = "sr-only";
+      srStatus.textContent = " — forgotten";
+      fragment.append(srStatus);
+    }
+
+    list.append(fragment);
+  });
+
+  section.append(list);
+  return { element: section, newlySpentNames };
+}
+
+/* ==========================================================================
+   THE NOTE FROM THE PAST — Aged Parchment Resting on a Cave Stone
+   ========================================================================== */
+
+function appendSafeCorruptedNote(parent, text) {
+  // Only splits already-corrupted text returned by notes.js/engine.js; never recreates corruption rules.
+  const parts = String(text ?? "").split(/(█+)/g);
+  for (const part of parts) {
+    if (!part) continue;
+    if (part.startsWith("█")) {
+      const span = document.createElement("span");
+      span.className = "corrupted-block";
+      span.textContent = part;
+      parent.append(span);
+    } else {
+      parent.append(document.createTextNode(part));
+    }
+  }
+}
+
+/**
+ * Displays the player's actual saved latest note (already corrupted by notes.js via engine.js)
+ * as an aged torn-edge parchment message resting on a small carved cave stone surface.
+ */
+export function createCaveStoneNote({ noteText = "", noteCount = 0 } = {}) {
+  const hasSavedNote = Boolean(noteText);
+  const section = document.createElement("section");
+  section.className = hasSavedNote ? "cave-stone-note has-note" : "cave-stone-note is-empty";
+  section.setAttribute("aria-label", "Note from the past");
+  section.dataset.hasNote = String(hasSavedNote);
+  section.dataset.noteCount = String(noteCount);
+
+  const warmGlow = document.createElement("span");
+  warmGlow.className = "cave-stone-glow";
+  warmGlow.setAttribute("aria-hidden", "true");
+
+  const stoneLedge = document.createElement("div");
+  stoneLedge.className = "cave-stone-ledge";
+
+  // Small pebble weight holding the upper corner of the parchment to the rock
+  const pebble = document.createElement("span");
+  pebble.className = "cave-stone-pebble";
+  pebble.setAttribute("aria-hidden", "true");
+
+  const parchmentWrap = document.createElement("div");
+  parchmentWrap.className = "cave-parchment-wrap";
+
+  const parchment = document.createElement("div");
+  parchment.className = "cave-parchment";
+
+  const heading = document.createElement("h2");
+  heading.className = "cave-parchment-heading";
+  heading.textContent = noteCount > 0 ? `Note from the past` : "Stone ledge";
+
+  const body = document.createElement("p");
+  body.className = "cave-parchment-body font-note";
+
+  if (hasSavedNote) {
+    appendSafeCorruptedNote(body, noteText);
+  } else {
+    body.classList.add("is-empty");
+    body.textContent = "No note left yet.";
+  }
+
+  parchment.append(heading, body);
+  parchmentWrap.append(parchment);
+  stoneLedge.append(parchmentWrap, pebble);
+  section.append(warmGlow, stoneLedge);
+
+  return section;
 }

@@ -4,7 +4,14 @@ import { attachHoldToSpend } from "./effects/holdToSpend.js";
 import { isDoorAudioEnabled, setDoorAudioEnabled, unlockDoorAudio } from "./effects/doorAudio.js";
 import { buildPolaroidCardContent } from "./effects/polaroidCards.js";
 import { appendStoryText } from "./effects/storyForgets.js";
-import { attachCaveParallax, createCaveWorld, createHubDoors } from "./hub.js";
+import {
+  applyCaveMemoryState,
+  attachCaveParallax,
+  createCaveMemoryInventory,
+  createCaveStoneNote,
+  createCaveWorld,
+  createHubDoors
+} from "./hub.js";
 import { createNoteEditor } from "./notes.js";
 
 let knownSpentIds = null;
@@ -310,6 +317,11 @@ export function renderHub(
   ].filter(Boolean).join(" ");
 
   main.append(createCaveWorld());
+  applyCaveMemoryState(main, {
+    memories: state.memories,
+    completedIds: state.completed,
+    totalSettings: settings.length
+  });
   attachCaveParallax(main);
 
   const shell = document.createElement("section");
@@ -400,13 +412,26 @@ export function renderHub(
   const lowerGrid = document.createElement("div");
   lowerGrid.className = "cave-lower-grid";
 
-  const notePanel = createLastNotePanel(latestNote, "Last note");
-  notePanel.classList.add("cave-note-panel");
+  const stoneNote = createCaveStoneNote({
+    noteText: latestNote,
+    noteCount: state.notes.length
+  });
 
-  const memoryTray = createMemoryTray(state.memories);
-  memoryTray.classList.add("cave-memory-shelf");
+  const isFirstRender = knownSpentIds === null;
+  const previousSpent = knownSpentIds ?? new Set();
+  const memoryInventory = createCaveMemoryInventory(state.memories, {
+    previouslySpentIds: previousSpent,
+    isFirstRender
+  });
+  knownSpentIds = new Set(state.memories.filter(memory => memory.spent).map(memory => memory.id));
 
-  lowerGrid.append(notePanel, memoryTray);
+  if (memoryInventory.newlySpentNames.length > 0) {
+    announceToScreenReader(
+      memoryInventory.newlySpentNames.map(name => `${name} — forgotten.`).join(" ")
+    );
+  }
+
+  lowerGrid.append(stoneNote, memoryInventory.element);
   shell.append(lowerGrid);
 
   main.append(shell);

@@ -7,7 +7,14 @@
 
 main.hub-screen {
   --cave-glow: #8b7cf6;
-  --cave-glow-strength: 0.16;
+  --cave-glow-strength: 0.18;
+  --cave-memory-ratio: 1;
+  --cave-brightness: 1.06;
+  --cave-saturation: 1.08;
+  --cave-light-scale: 1.18;
+  --cave-door-glow-scale: 1.16;
+  --cave-mote-opacity: 1;
+  --cave-progress-ratio: 0;
   --px: 0px;
   --py: 0px;
 
@@ -84,34 +91,75 @@ body.has-candle-bar main.hub-screen {
   background-position: center 54%;
   background-repeat: no-repeat;
   transform: translate3d(var(--px), var(--py), 0) scale(1.02);
-  filter: brightness(1);
-  transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1), filter 0.5s ease;
+  filter: brightness(var(--cave-brightness, 1.06)) saturate(var(--cave-saturation, 1.08));
+  transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1), filter 0.6s ease;
   will-change: transform, filter;
 }
 
 /* Subtle cave wall brightening & environmental lean when hovering a door */
 main.hub-screen[data-active-theme] .cave-world-bg {
-  filter: brightness(1.09);
+  filter: brightness(calc(var(--cave-brightness, 1.06) + 0.08)) saturate(calc(var(--cave-saturation, 1.08) + 0.04));
   transform: translate3d(var(--px), var(--py), 0) scale(1.032);
 }
 
-/* Ambient lighting reacting to the active doorway */
+/* Ambient lighting reacting to the active doorway and spent-memory state */
 .cave-world-glow {
   position: absolute;
   inset: 0;
   background:
     radial-gradient(
       ellipse 54% 44% at 50% 48%,
-      color-mix(in srgb, var(--cave-glow) calc(var(--cave-glow-strength) * 100%), transparent),
+      color-mix(in srgb, var(--cave-glow) calc(var(--cave-glow-strength) * var(--cave-light-scale, 1) * 100%), transparent),
       transparent 72%
     ),
     radial-gradient(
       ellipse 72% 28% at 50% 76%,
-      color-mix(in srgb, var(--cave-glow) calc(var(--cave-glow-strength) * 65%), transparent),
+      color-mix(in srgb, var(--cave-glow) calc(var(--cave-glow-strength) * var(--cave-light-scale, 1) * 65%), transparent),
+      transparent 70%
+    ),
+    radial-gradient(
+      ellipse 44% 32% at 50% 44%,
+      rgba(226, 232, 240, calc(var(--cave-progress-ratio, 0) * 0.1)),
       transparent 70%
     ),
     radial-gradient(ellipse 95% 90% at 50% 46%, transparent 52%, rgba(2, 2, 6, 0.72) 100%);
   transition: background 0.55s ease;
+}
+
+/* Subtle cave-wall details (mineral veins, etched glyphs, crystal glints) that disappear as memories are spent */
+.cave-world-details {
+  position: absolute;
+  inset: -4%;
+  width: 108%;
+  height: 108%;
+  pointer-events: none;
+  mix-blend-mode: screen;
+  transform: translate3d(calc(var(--px) * 0.85), calc(var(--py) * 0.85), 0);
+  transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.6s ease;
+}
+
+.cave-wall-detail {
+  opacity: calc(0.45 + var(--cave-memory-ratio, 1) * 0.55);
+  transition: opacity 0.8s ease;
+}
+
+main.hub-screen[data-spent-count="1"] .cave-wall-detail[data-detail-tier="1"],
+main.hub-screen[data-spent-count="2"] .cave-wall-detail[data-detail-tier="1"],
+main.hub-screen[data-spent-count="2"] .cave-wall-detail[data-detail-tier="2"],
+main.hub-screen[data-spent-count="3"] .cave-wall-detail[data-detail-tier="1"],
+main.hub-screen[data-spent-count="3"] .cave-wall-detail[data-detail-tier="2"],
+main.hub-screen[data-spent-count="3"] .cave-wall-detail[data-detail-tier="3"],
+main.hub-screen[data-spent-count="4"] .cave-wall-detail[data-detail-tier="1"],
+main.hub-screen[data-spent-count="4"] .cave-wall-detail[data-detail-tier="2"],
+main.hub-screen[data-spent-count="4"] .cave-wall-detail[data-detail-tier="3"],
+main.hub-screen[data-spent-count="4"] .cave-wall-detail[data-detail-tier="4"],
+main.hub-screen[data-spent-count="5"] .cave-wall-detail[data-detail-tier="1"],
+main.hub-screen[data-spent-count="5"] .cave-wall-detail[data-detail-tier="2"],
+main.hub-screen[data-spent-count="5"] .cave-wall-detail[data-detail-tier="3"],
+main.hub-screen[data-spent-count="5"] .cave-wall-detail[data-detail-tier="4"],
+main.hub-screen[data-spent-count="5"] .cave-wall-detail[data-detail-tier="5"],
+main.hub-screen[data-spent-count="6"] .cave-wall-detail {
+  opacity: 0;
 }
 
 /* Localized cave-wall illumination directly behind the hovered doorway */
@@ -309,12 +357,37 @@ main.hub-screen.title-screen {
   background: rgba(14, 15, 26, 0.76);
 }
 
-/* Floating cavern dust and faint glowing spores */
+/* Floating cavern dust and faint glowing spores (dim & thin out as memories are spent) */
 .cave-motes {
   position: absolute;
   inset: 0;
   pointer-events: none;
   overflow: hidden;
+  opacity: var(--cave-mote-opacity, 1);
+  transition: opacity 0.7s ease;
+}
+
+main.hub-screen[data-spent-count="1"] .cave-mote[data-mote-tier="6"],
+main.hub-screen[data-spent-count="2"] .cave-mote[data-mote-tier="6"],
+main.hub-screen[data-spent-count="2"] .cave-mote[data-mote-tier="5"],
+main.hub-screen[data-spent-count="3"] .cave-mote[data-mote-tier="6"],
+main.hub-screen[data-spent-count="3"] .cave-mote[data-mote-tier="5"],
+main.hub-screen[data-spent-count="3"] .cave-mote[data-mote-tier="4"],
+main.hub-screen[data-spent-count="4"] .cave-mote[data-mote-tier="6"],
+main.hub-screen[data-spent-count="4"] .cave-mote[data-mote-tier="5"],
+main.hub-screen[data-spent-count="4"] .cave-mote[data-mote-tier="4"],
+main.hub-screen[data-spent-count="4"] .cave-mote[data-mote-tier="3"],
+main.hub-screen[data-spent-count="5"] .cave-mote[data-mote-tier="6"],
+main.hub-screen[data-spent-count="5"] .cave-mote[data-mote-tier="5"],
+main.hub-screen[data-spent-count="5"] .cave-mote[data-mote-tier="4"],
+main.hub-screen[data-spent-count="5"] .cave-mote[data-mote-tier="3"],
+main.hub-screen[data-spent-count="5"] .cave-mote[data-mote-tier="2"],
+main.hub-screen[data-spent-count="6"] .cave-mote[data-mote-tier="6"],
+main.hub-screen[data-spent-count="6"] .cave-mote[data-mote-tier="5"],
+main.hub-screen[data-spent-count="6"] .cave-mote[data-mote-tier="4"],
+main.hub-screen[data-spent-count="6"] .cave-mote[data-mote-tier="3"],
+main.hub-screen[data-spent-count="6"] .cave-mote[data-mote-tier="2"] {
+  display: none;
 }
 
 .cave-mote {
@@ -586,7 +659,7 @@ main.hub-screen.title-screen {
     transparent 76%
   );
   filter: blur(18px);
-  opacity: 0.65;
+  opacity: calc(0.66 * var(--cave-door-glow-scale, 1));
   pointer-events: none;
   z-index: 0;
   transition: opacity 0.4s ease, transform 0.45s ease;
@@ -640,7 +713,7 @@ main.hub-screen.title-screen {
     transparent 82%
   );
   filter: blur(10px);
-  opacity: 0.62;
+  opacity: calc(0.6 * var(--cave-door-glow-scale, 1));
   pointer-events: none;
   z-index: 1;
   transition: opacity 0.38s ease, transform 0.42s ease, filter 0.38s ease;
@@ -1077,8 +1150,28 @@ main.hub-screen.title-screen {
 }
 
 .ancient-door.hub-door.is-completed .ancient-door-status {
-  opacity: 0.78;
-  color: rgba(232, 230, 240, 0.68);
+  opacity: 0.85;
+  color: rgba(242, 232, 206, 0.78);
+  letter-spacing: 0.16em;
+}
+
+/* Subtle visited-state diamond seal at the crown of a restored doorway */
+.ancient-door-visited-mark {
+  position: absolute;
+  top: 7%;
+  left: 50%;
+  width: 11px;
+  height: 11px;
+  transform: translateX(-50%) rotate(45deg);
+  border: 1px solid color-mix(in srgb, var(--door-accent, #e2e8f0) 68%, #f5ebd2);
+  background: radial-gradient(
+    circle,
+    color-mix(in srgb, var(--door-accent, #e2e8f0) 55%, #fff7e0) 0%,
+    rgba(10, 12, 18, 0.7) 80%
+  );
+  box-shadow: 0 0 12px color-mix(in srgb, var(--door-accent, #e2e8f0) 55%, transparent);
+  z-index: 5;
+  pointer-events: none;
 }
 
 /* ==========================================================================
@@ -1501,86 +1594,378 @@ main.hub-screen.is-entering-door .sealed-monolith.is-selected .final-stone-leaf-
 }
 
 /* ==========================================================================
-   Compact Diegetic Bottom Cave Dock (Last Note + Memory Strip)
-   Keeps desktop 100dvh scroll-free without dashboard boxes.
+   Diegetic Cave Floor Strip — Stone Note from the Past & Memory Fragments
+   No dashboard boxes: airy, grounded in the cavern floor, scroll-free on desktop.
    ========================================================================== */
 
 .cave-lower-grid {
   display: grid;
   grid-template-columns: 1fr;
-  gap: 0.85rem;
-  padding-top: 0.65rem;
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
-  background: linear-gradient(180deg, rgba(6, 7, 12, 0.35), rgba(4, 5, 9, 0.68));
-  backdrop-filter: blur(8px);
-  border-radius: 0.9rem;
-  padding: 0.75rem 1rem;
+  align-items: end;
+  gap: 0.9rem;
+  padding: 0.25rem 0.25rem 0.1rem;
+  background: transparent;
+  border: none;
 }
 
 @media (min-width: 900px) {
   .cave-lower-grid {
-    grid-template-columns: minmax(0, 0.56fr) minmax(0, 1.44fr);
-    align-items: center;
-    gap: 1.15rem;
-    padding: 0.6rem 1rem;
+    grid-template-columns: minmax(220px, 0.56fr) minmax(0, 1.44fr);
+    align-items: end;
+    gap: 1.35rem;
+    padding: 0.15rem 0.25rem 0;
   }
 }
 
-.cave-hub-shell .cave-note-panel {
-  border: none;
-  border-radius: 0;
-  padding: 0;
-  background: transparent;
+/* --------------------------------------------------------------------------
+   THE NOTE FROM THE PAST — Aged Torn-Edge Parchment on a Cave Stone Surface
+   -------------------------------------------------------------------------- */
+
+.cave-stone-note {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  isolation: isolate;
 }
 
-@media (min-width: 900px) {
-  .cave-hub-shell .cave-note-panel {
-    padding-right: 1rem;
-    border-right: 1px solid rgba(255, 255, 255, 0.08);
-  }
+.cave-stone-glow {
+  position: absolute;
+  inset: -14px -12px -10px;
+  border-radius: 50%;
+  background: radial-gradient(
+    ellipse 72% 66% at 48% 58%,
+    rgba(242, 198, 118, 0.22) 0%,
+    rgba(204, 146, 72, 0.08) 52%,
+    transparent 78%
+  );
+  filter: blur(12px);
+  opacity: calc(0.55 + var(--cave-memory-ratio, 1) * 0.45);
+  pointer-events: none;
+  z-index: 0;
+  transition: opacity 0.6s ease;
 }
 
-.cave-hub-shell .cave-note-panel p {
-  font-size: 1.35rem;
-  line-height: 1.25;
+.cave-stone-note.is-empty .cave-stone-glow {
+  opacity: 0.38;
 }
 
-.cave-hub-shell .cave-memory-shelf {
-  border: none;
-  padding: 0;
-  background: transparent;
+.cave-stone-ledge {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  padding: 0.5rem 0.72rem 0.56rem;
+  border-radius: 18px 22px 14px 16px / 14px 18px 12px 14px;
+  background:
+    radial-gradient(ellipse 85% 65% at 32% 18%, rgba(74, 68, 62, 0.46), transparent 68%),
+    linear-gradient(168deg, rgba(32, 31, 36, 0.94) 0%, rgba(18, 18, 24, 0.96) 58%, rgba(10, 10, 15, 0.98) 100%);
+  border: 1px solid rgba(214, 196, 165, 0.14);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 242, 214, 0.1),
+    inset 0 -8px 14px rgba(0, 0, 0, 0.55),
+    0 12px 24px rgba(0, 0, 0, 0.68);
+}
+
+/* Small dark cave pebble pinning the upper-right edge of the parchment */
+.cave-stone-pebble {
+  position: absolute;
+  top: 0.34rem;
+  right: 0.85rem;
+  width: 16px;
+  height: 11px;
+  border-radius: 56% 44% 52% 48% / 58% 48% 52% 42%;
+  background: radial-gradient(circle at 34% 30%, #6b6661, #2c2927 65%, #161414 100%);
+  box-shadow:
+    0 3px 6px rgba(0, 0, 0, 0.55),
+    inset 0 1px 1px rgba(255, 248, 232, 0.25);
+  transform: rotate(-11deg);
+  pointer-events: none;
+  z-index: 3;
+}
+
+.cave-parchment-wrap {
+  position: relative;
+  z-index: 2;
+  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.48));
+  transform: rotate(-0.85deg);
+}
+
+.cave-parchment {
+  position: relative;
+  padding: 0.5rem 0.82rem 0.56rem;
+  background:
+    radial-gradient(ellipse 92% 76% at 18% 20%, rgba(255, 249, 232, 0.55), transparent 64%),
+    radial-gradient(ellipse 75% 70% at 88% 84%, rgba(154, 114, 66, 0.28), transparent 66%),
+    linear-gradient(155deg, #eadbc0 0%, #dfc9a4 52%, #cfb387 100%);
+  color: #2a1d13;
+  /* Slightly torn / deckled parchment edges */
+  clip-path: polygon(
+    1% 4%, 14% 1%, 28% 3%, 44% 0.5%, 61% 2.5%, 78% 1%, 94% 3%, 99% 1.5%,
+    98.5% 24%, 100% 48%, 98.5% 74%, 99.5% 95%,
+    88% 98.5%, 72% 96.5%, 56% 99%, 39% 97%, 22% 99%, 8% 97%, 0.5% 98.5%,
+    1.5% 72%, 0% 44%, 1.5% 20%
+  );
+  box-shadow: inset 0 0 14px rgba(108, 72, 34, 0.34);
+}
+
+.cave-stone-note.is-empty .cave-parchment {
+  background:
+    radial-gradient(ellipse 90% 75% at 24% 20%, rgba(242, 230, 206, 0.34), transparent 64%),
+    linear-gradient(155deg, rgba(214, 198, 170, 0.78) 0%, rgba(186, 166, 136, 0.72) 100%);
+  color: rgba(42, 29, 19, 0.72);
+}
+
+.cave-parchment-heading {
+  margin: 0 0 0.14rem;
+  font-family: "Inter", system-ui, sans-serif;
+  font-size: 0.6rem;
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: rgba(74, 48, 26, 0.68);
+}
+
+.cave-parchment-body {
+  margin: 0;
+  font-size: 1.38rem;
+  line-height: 1.18;
+  color: #26180f;
+  word-break: break-word;
+  text-shadow: 0 1px 0 rgba(255, 248, 232, 0.35);
+}
+
+.cave-parchment-body.is-empty {
+  font-style: italic;
+  font-size: 1.16rem;
+  color: rgba(54, 38, 24, 0.62);
+}
+
+/* Corrupted words on aged parchment read as dark smudged ink blocks */
+.cave-parchment-body .corrupted-block {
+  color: #241811;
+  opacity: 0.84;
+  letter-spacing: -0.04em;
+  text-shadow: 0 0 5px rgba(36, 24, 17, 0.45);
+}
+
+/* --------------------------------------------------------------------------
+   THE MEMORY INVENTORY — Floating Translucent Golden-Ivory Memory Fragments
+   -------------------------------------------------------------------------- */
+
+.cave-memory-inventory {
   display: flex;
   flex-direction: column;
-  gap: 0.35rem;
+  justify-content: flex-end;
+  min-width: 0;
 }
 
-/* On desktop, arrange the 6 Polaroid cards in a sleek single-row strip so the entire cave fits in 100dvh */
+.cave-memory-fragments {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem 0.55rem;
+  align-items: end;
+}
+
 @media (min-width: 900px) {
-  .cave-hub-shell .cave-memory-shelf > div[role="list"] {
+  .cave-memory-fragments {
     grid-template-columns: repeat(6, minmax(0, 1fr));
     gap: 0.55rem;
-    padding-top: 0.1rem;
   }
+}
 
-  .cave-hub-shell .cave-memory-shelf .memory-card.memory-polaroid {
-    padding: 0.24rem 0.24rem 0.36rem;
+.cave-memory-fragment {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.28rem;
+  min-width: 0;
+  text-align: center;
+  transition: opacity 0.6s ease, filter 0.6s ease, transform 0.5s ease;
+}
+
+.cave-memory-fragment.is-intact {
+  animation: cave-fragment-float 6.2s ease-in-out var(--float-delay, 0s) infinite;
+}
+
+@keyframes cave-fragment-float {
+  0%, 100% {
+    transform: translateY(0);
   }
-
-  .cave-hub-shell .cave-memory-shelf .memory-polaroid-photo {
-    min-height: 2rem;
+  50% {
+    transform: translateY(-4px);
   }
+}
 
-  .cave-hub-shell .cave-memory-shelf .memory-polaroid-icon {
-    font-size: 1.1rem;
+.cave-fragment-shard {
+  position: relative;
+  width: 100%;
+  max-width: 78px;
+  height: 46px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 14px 10px 15px 11px / 11px 14px 10px 13px;
+  color: #f6ead0;
+  background:
+    linear-gradient(145deg, rgba(252, 242, 214, 0.22) 0%, rgba(214, 176, 98, 0.11) 48%, rgba(26, 22, 18, 0.42) 100%);
+  border: 1px solid rgba(240, 214, 152, 0.44);
+  backdrop-filter: blur(8px);
+  box-shadow:
+    inset 0 1px 1px rgba(255, 250, 235, 0.34),
+    inset 0 -6px 12px rgba(176, 134, 58, 0.12),
+    0 6px 16px rgba(0, 0, 0, 0.45),
+    0 0 18px rgba(232, 194, 114, calc(0.16 + var(--cave-memory-ratio, 1) * 0.16));
+  transition:
+    background 0.65s ease,
+    border-color 0.65s ease,
+    box-shadow 0.65s ease,
+    color 0.65s ease,
+    opacity 0.65s ease;
+}
+
+/* Subtle specular glass glint */
+.cave-fragment-shard::before {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 9px;
+  right: 16px;
+  height: 36%;
+  border-radius: 9999px;
+  background: linear-gradient(180deg, rgba(255, 250, 236, 0.26), transparent);
+  pointer-events: none;
+}
+
+.cave-fragment-glyph {
+  width: 22px;
+  height: 22px;
+  position: relative;
+  z-index: 1;
+  filter: drop-shadow(0 0 6px rgba(242, 206, 126, 0.48));
+  transition: opacity 0.65s ease, filter 0.65s ease, transform 0.65s ease;
+}
+
+.cave-fragment-label {
+  font-family: "Inter", system-ui, sans-serif;
+  font-size: 0.66rem;
+  font-weight: 500;
+  line-height: 1.18;
+  letter-spacing: 0.02em;
+  color: rgba(245, 236, 214, 0.88);
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.96);
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  transition: color 0.65s ease, opacity 0.65s ease;
+}
+
+/* --------------------------------------------------------------------------
+   Spent Memory Fragment State: Cracks, Fading Colour, Dissolving Particles,
+   and Remaining Faded Outline
+   -------------------------------------------------------------------------- */
+
+.cave-memory-fragment.is-spent {
+  animation: none;
+}
+
+.cave-memory-fragment.is-spent .cave-fragment-shard {
+  color: rgba(186, 182, 174, 0.34);
+  background: rgba(18, 18, 24, 0.16);
+  border: 1px dashed rgba(196, 190, 178, 0.28);
+  backdrop-filter: blur(2px);
+  box-shadow:
+    inset 0 0 10px rgba(0, 0, 0, 0.38),
+    0 2px 8px rgba(0, 0, 0, 0.24);
+  filter: saturate(0.15);
+}
+
+.cave-memory-fragment.is-spent .cave-fragment-shard::before {
+  opacity: 0.08;
+}
+
+.cave-memory-fragment.is-spent .cave-fragment-glyph {
+  opacity: 0.26;
+  filter: none;
+  transform: scale(0.92);
+}
+
+.cave-memory-fragment.is-spent .cave-fragment-label {
+  color: rgba(186, 182, 176, 0.42);
+  text-decoration: line-through;
+  text-decoration-color: rgba(186, 182, 176, 0.28);
+}
+
+.cave-fragment-cracks {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  color: rgba(218, 210, 194, 0.44);
+  pointer-events: none;
+  z-index: 2;
+}
+
+.cave-fragment-dissolve {
+  position: absolute;
+  inset: -6px;
+  pointer-events: none;
+  overflow: visible;
+  z-index: 3;
+}
+
+.cave-fragment-dust {
+  position: absolute;
+  left: var(--dust-x, 50%);
+  top: var(--dust-y, 50%);
+  width: 2.5px;
+  height: 2.5px;
+  border-radius: 9999px;
+  background: rgba(226, 206, 162, 0.68);
+  box-shadow: 0 0 5px rgba(226, 206, 162, 0.45);
+  opacity: 0;
+  animation: cave-fragment-dust-drift 3.4s ease-out var(--dust-delay, 0s) infinite;
+}
+
+.cave-memory-fragment.is-newly-spent .cave-fragment-shard {
+  animation: cave-fragment-shatter 0.9s ease-out both;
+}
+
+@keyframes cave-fragment-shatter {
+  0% {
+    color: #f6ead0;
+    border-style: solid;
+    border-color: rgba(240, 214, 152, 0.62);
+    filter: saturate(1);
+    transform: scale(1.04);
   }
-
-  .cave-hub-shell .cave-memory-shelf .memory-polaroid-caption {
-    padding-top: 0.22rem;
+  45% {
+    color: rgba(226, 206, 162, 0.72);
+    filter: saturate(0.5);
+    transform: scale(0.97);
   }
+  100% {
+    color: rgba(186, 182, 174, 0.34);
+    border-style: dashed;
+    border-color: rgba(196, 190, 178, 0.28);
+    filter: saturate(0.15);
+    transform: scale(1);
+  }
+}
 
-  .cave-hub-shell .cave-memory-shelf .memory-polaroid-label {
-    font-size: 0.82rem;
-    line-height: 1.08;
+@keyframes cave-fragment-dust-drift {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  18% {
+    opacity: 0.72;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(var(--dust-dx, 8px), var(--dust-dy, -18px), 0) scale(0.35);
   }
 }
 
@@ -1837,12 +2222,16 @@ main.scene-enter-fade {
   .door-gold-page,
   .door-train-shadow,
   .door-train-mist,
-  .ancient-door-reflection--ship {
+  .ancient-door-reflection--ship,
+  .cave-memory-fragment.is-intact,
+  .cave-memory-fragment.is-newly-spent .cave-fragment-shard,
+  .cave-fragment-dust {
     animation: none;
   }
 
   .cave-motes,
-  .door-atmosphere {
+  .door-atmosphere,
+  .cave-fragment-dissolve {
     display: none;
   }
 
@@ -1910,12 +2299,16 @@ body[data-reduced-motion="true"] .door-gold-spark,
 body[data-reduced-motion="true"] .door-gold-page,
 body[data-reduced-motion="true"] .door-train-shadow,
 body[data-reduced-motion="true"] .door-train-mist,
-body[data-reduced-motion="true"] .ancient-door-reflection--ship {
+body[data-reduced-motion="true"] .ancient-door-reflection--ship,
+body[data-reduced-motion="true"] .cave-memory-fragment.is-intact,
+body[data-reduced-motion="true"] .cave-memory-fragment.is-newly-spent .cave-fragment-shard,
+body[data-reduced-motion="true"] .cave-fragment-dust {
   animation: none;
 }
 
 body[data-reduced-motion="true"] .cave-motes,
-body[data-reduced-motion="true"] .door-atmosphere {
+body[data-reduced-motion="true"] .door-atmosphere,
+body[data-reduced-motion="true"] .cave-fragment-dissolve {
   display: none;
 }
 
