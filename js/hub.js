@@ -1154,18 +1154,25 @@ function createDoorAtmosphereLayers(theme) {
   return layer;
 }
 
-function createMemoryArchway({ setting, slotIndex, isCompleted, onEnterSetting, onInspect, onLeave }) {
+function createMemoryArchway({ setting, slotIndex, isCompleted, onEnterSetting, onInspect, onLeave, onAnnounce }) {
   const displayTitle = setting.door.label.toUpperCase();
+  const shortcutNum = slotIndex + 1;
   const door = document.createElement("button");
   door.type = "button";
   door.dataset.settingId = setting.id;
   door.dataset.doorTheme = setting.theme;
   door.dataset.doorSlot = String(slotIndex);
   door.dataset.completed = String(isCompleted);
-  door.disabled = isCompleted;
+  // Keep restored doors focusable via aria-disabled so keyboard & screen-reader users can inspect their state.
+  door.setAttribute("aria-disabled", String(isCompleted));
+  if (!isCompleted) {
+    door.setAttribute("aria-keyshortcuts", String(shortcutNum));
+  }
   door.setAttribute(
     "aria-label",
-    isCompleted ? `${displayTitle} — Restored` : `${displayTitle} — Enter memory`
+    isCompleted
+      ? `${displayTitle} — Restored. Memory already completed.`
+      : `${displayTitle} — Open memory door. Press ${shortcutNum} or Enter to enter.`
   );
   door.className = isCompleted
     ? `hub-door cave-door ancient-door ancient-door--${setting.theme} is-completed`
@@ -1214,12 +1221,27 @@ function createMemoryArchway({ setting, slotIndex, isCompleted, onEnterSetting, 
 
   const statusEl = document.createElement("span");
   statusEl.className = "ancient-door-status";
-  statusEl.textContent = isCompleted ? "✦ Restored" : "Enter";
+  statusEl.textContent = isCompleted ? "✓ Restored" : `[${shortcutNum}] Enter`;
 
   plate.append(titleEl, subtitleEl, statusEl);
   door.append(aura, archShell, reflection, plate);
 
-  if (!isCompleted) {
+  if (isCompleted) {
+    const restoredMessage = `${displayTitle} is already restored.`;
+    door.addEventListener("focus", () => {
+      if (isDoorTransitionActive()) return;
+      onInspect(null, restoredMessage, door);
+    });
+    door.addEventListener("blur", () => {
+      if (isDoorTransitionActive()) return;
+      onLeave();
+    });
+    door.addEventListener("click", () => {
+      if (isDoorTransitionActive()) return;
+      onInspect(null, restoredMessage, door);
+      onAnnounce?.(restoredMessage);
+    });
+  } else {
     let transientTimer = null;
 
     const handleInspect = () => {
@@ -1472,12 +1494,12 @@ function createFloorLightStreams() {
   return svg;
 }
 
-function createFinalSanctumDoor({ settings, completedIds, finalUnlocked, onEnterFinal, onInspect, onLeave }) {
+function createFinalSanctumDoor({ settings, completedIds, finalUnlocked, onEnterFinal, onInspect, onLeave, onAnnounce }) {
   const finalDoor = document.createElement("button");
   finalDoor.type = "button";
   finalDoor.dataset.finalDoor = "true";
   finalDoor.dataset.unlocked = String(finalUnlocked);
-  finalDoor.disabled = !finalUnlocked;
+  // Keep sealed monolith focusable via aria-disabled so keyboard & screen-reader users can inspect lock status.
   finalDoor.setAttribute("aria-disabled", String(!finalUnlocked));
   finalDoor.setAttribute(
     "aria-label",
@@ -1524,8 +1546,8 @@ function createFinalSanctumDoor({ settings, completedIds, finalUnlocked, onEnter
   const hint = document.createElement("span");
   hint.className = "final-monolith-hint";
   hint.textContent = finalUnlocked
-    ? "Four memories. One truth. Step through."
-    : "Four memories. One truth.";
+    ? "✦ Unlocked — Step through"
+    : `Sealed · ${completedIds.length} / ${settings.length} restored`;
 
   const runeSockets = document.createElement("span");
   runeSockets.className = "cave-rune-sockets";
@@ -1568,6 +1590,21 @@ function createFinalSanctumDoor({ settings, completedIds, finalUnlocked, onEnter
       stopDoorAmbience();
       onLeave();
     });
+  } else {
+    const sealedMessage = `The Final Door is sealed. ${completedIds.length} of ${settings.length} memory doors restored.`;
+    finalDoor.addEventListener("focus", () => {
+      if (isDoorTransitionActive()) return;
+      onInspect(null, sealedMessage, finalDoor);
+    });
+    finalDoor.addEventListener("blur", () => {
+      if (isDoorTransitionActive()) return;
+      onLeave();
+    });
+    finalDoor.addEventListener("click", () => {
+      if (isDoorTransitionActive()) return;
+      onInspect(null, sealedMessage, finalDoor);
+      onAnnounce?.(sealedMessage);
+    });
   }
 
   return finalDoor;
@@ -1584,11 +1621,12 @@ export function createHubDoors({
   finalUnlocked,
   onEnterSetting,
   onEnterFinal,
-  onThemeChange
+  onThemeChange,
+  onAnnounce
 }) {
   const stage = document.createElement("section");
   stage.className = "cave-stage";
-  stage.setAttribute("aria-label", "The four ancient doors");
+  stage.setAttribute("aria-label", "Cave doorways — use Arrow keys or numbers 1 to 4 to navigate");
 
   const defaultWhisper = finalUnlocked
     ? "The seal has broken. The centre archway waits for you."
@@ -1691,7 +1729,8 @@ export function createHubDoors({
         isCompleted: completedIds.includes(setting.id),
         onEnterSetting: handleEnterSetting,
         onInspect: setCavernFocus,
-        onLeave: resetCavernFocus
+        onLeave: resetCavernFocus,
+        onAnnounce
       })
     );
   });
@@ -1702,7 +1741,8 @@ export function createHubDoors({
     finalUnlocked,
     onEnterFinal: handleEnterFinal,
     onInspect: setCavernFocus,
-    onLeave: resetCavernFocus
+    onLeave: resetCavernFocus,
+    onAnnounce
   });
   gallery.append(finalDoorEl);
 
@@ -1714,7 +1754,8 @@ export function createHubDoors({
         isCompleted: completedIds.includes(setting.id),
         onEnterSetting: handleEnterSetting,
         onInspect: setCavernFocus,
-        onLeave: resetCavernFocus
+        onLeave: resetCavernFocus,
+        onAnnounce
       })
     );
   });

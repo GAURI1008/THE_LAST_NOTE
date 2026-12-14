@@ -341,7 +341,7 @@ export function renderHub(
   const titleGroup = document.createElement("div");
   titleGroup.className = "cave-hub-title-group";
 
-  const kicker = document.createElement("span");
+  const kicker = document.createElement("h1");
   kicker.className = "cave-hub-kicker";
   kicker.textContent = "The Forgotten Cave";
 
@@ -443,6 +443,7 @@ export function renderHub(
       finalUnlocked,
       onEnterSetting,
       onEnterFinal,
+      onAnnounce: announceToScreenReader,
       onThemeChange: (theme, focusCoords) => {
         if (theme) {
           main.dataset.activeTheme = theme;
@@ -516,6 +517,164 @@ function createHoldProgressRing() {
   return svg;
 }
 
+function createExplorationPanel({
+  room,
+  inspectedDetail,
+  memories,
+  onInspectObject,
+  onCloseInspection
+}) {
+  const section = document.createElement("section");
+  section.className = "explore-section rounded-lg border border-current/20 p-4 space-y-3";
+  section.dataset.explorationPanel = "true";
+  section.setAttribute("aria-label", `Explore ${room.name}`);
+
+  const topRow = document.createElement("div");
+  topRow.className = "flex items-center justify-between gap-2";
+
+  const heading = document.createElement("h2");
+  heading.className = "text-xs uppercase tracking-wider opacity-75 font-display";
+  heading.textContent = `Explore · ${room.name}`;
+
+  const inspectedCount = room.objects.filter(obj => obj.inspected).length;
+  const counter = document.createElement("span");
+  counter.className = "text-xs opacity-65 tabular-nums";
+  counter.textContent = `${inspectedCount} / ${room.objects.length} examined`;
+
+  topRow.append(heading, counter);
+  section.append(topRow);
+
+  const objectGrid = document.createElement("div");
+  objectGrid.className = "grid grid-cols-1 sm:grid-cols-3 gap-2.5";
+
+  for (const obj of room.objects) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.dataset.exploreObject = obj.id;
+    btn.setAttribute("aria-pressed", String(obj.selected));
+    btn.className = [
+      "explore-object-btn text-left px-3 py-2.5 rounded-lg border transition flex items-center justify-between gap-2",
+      obj.selected ? "is-selected" : "",
+      obj.inspected ? "is-inspected" : ""
+    ].filter(Boolean).join(" ");
+
+    const left = document.createElement("span");
+    left.className = "flex items-center gap-2 min-w-0";
+
+    const icon = document.createElement("span");
+    icon.textContent = obj.icon;
+    icon.setAttribute("aria-hidden", "true");
+    icon.className = "shrink-0";
+
+    const name = document.createElement("span");
+    name.className = "text-sm truncate";
+    name.textContent = obj.name;
+
+    left.append(icon, name);
+    btn.append(left);
+
+    if (obj.clueDiscovered) {
+      const badge = document.createElement("span");
+      badge.className = "explore-clue-dot text-[10px] uppercase tracking-wider px-1.5 py-0.5 rounded shrink-0";
+      badge.textContent = "Clue";
+      btn.append(badge);
+    } else if (obj.inspected) {
+      const seen = document.createElement("span");
+      seen.className = "text-[10px] uppercase tracking-wider opacity-55 shrink-0";
+      seen.textContent = "Seen";
+      btn.append(seen);
+    }
+
+    btn.addEventListener("click", () => {
+      if (obj.selected && onCloseInspection) {
+        onCloseInspection();
+      } else if (onInspectObject) {
+        onInspectObject(obj.id);
+      }
+    });
+
+    objectGrid.append(btn);
+  }
+
+  section.append(objectGrid);
+
+  if (inspectedDetail) {
+    const detail = document.createElement("article");
+    detail.className = "explore-detail-card rounded-lg border p-4 space-y-2.5";
+    detail.dataset.exploreDetail = inspectedDetail.id;
+    detail.setAttribute("aria-live", "polite");
+
+    const detailHeader = document.createElement("div");
+    detailHeader.className = "flex items-start justify-between gap-3";
+
+    const titleWrap = document.createElement("div");
+    titleWrap.className = "flex flex-wrap items-center gap-2";
+
+    const detailTitle = document.createElement("h3");
+    detailTitle.className = "font-display text-sm tracking-wider uppercase";
+    detailTitle.textContent = `${inspectedDetail.icon} ${inspectedDetail.name}`;
+    titleWrap.append(detailTitle);
+
+    if (inspectedDetail.memoryAltered) {
+      const shiftTag = document.createElement("span");
+      shiftTag.className = "explore-memory-tag text-[10px] uppercase tracking-wider px-2 py-0.5 rounded";
+      shiftTag.textContent = "Memory shifted";
+      titleWrap.append(shiftTag);
+    }
+
+    const closeBtn = document.createElement("button");
+    closeBtn.type = "button";
+    closeBtn.dataset.closeInspection = "true";
+    closeBtn.className = "text-xs px-2 py-0.5 rounded border border-current/25 hover:border-current/70 opacity-75 hover:opacity-100 transition shrink-0";
+    closeBtn.setAttribute("aria-label", `Close ${inspectedDetail.name} inspection`);
+    closeBtn.textContent = "Close";
+    if (onCloseInspection) {
+      closeBtn.addEventListener("click", onCloseInspection);
+    }
+
+    detailHeader.append(titleWrap, closeBtn);
+    detail.append(detailHeader);
+
+    const desc = document.createElement("p");
+    desc.className = "font-story text-lg leading-relaxed";
+    appendStoryText(desc, inspectedDetail.description, memories);
+    detail.append(desc);
+
+    if (inspectedDetail.hiddenInfo) {
+      const hidden = document.createElement("p");
+      hidden.className = "font-story italic text-base opacity-85 border-l-2 pl-3";
+      hidden.style.borderColor = "var(--accent)";
+      appendStoryText(hidden, inspectedDetail.hiddenInfo, memories);
+      detail.append(hidden);
+    }
+
+    if (inspectedDetail.clue) {
+      const clueBox = document.createElement("div");
+      clueBox.className = "explore-clue-box rounded border px-3 py-2 space-y-1";
+      clueBox.dataset.discoveredClue = inspectedDetail.clue.id;
+
+      const clueHeader = document.createElement("div");
+      clueHeader.className = "flex items-center justify-between gap-2 text-xs uppercase tracking-wider";
+
+      const clueLabel = document.createElement("span");
+      clueLabel.style.color = "var(--accent)";
+      clueLabel.textContent = `Clue recorded · ${inspectedDetail.clue.title}`;
+      clueHeader.append(clueLabel);
+
+      const clueSummary = document.createElement("p");
+      clueSummary.className = "text-sm opacity-90 leading-snug";
+      appendStoryText(clueSummary, inspectedDetail.clue.summary, memories);
+
+      clueBox.append(clueHeader, clueSummary);
+      detail.append(clueBox);
+    }
+
+    section.append(detail);
+  }
+
+  return section;
+}
+
 export function renderScene(
   container,
   setting,
@@ -524,7 +683,13 @@ export function renderScene(
   choices,
   onChoose,
   latestNote = "",
-  { quickSpend = false } = {}
+  {
+    quickSpend = false,
+    room = null,
+    inspectedDetail = null,
+    onInspectObject = null,
+    onCloseInspection = null
+  } = {}
 ) {
   container.replaceChildren();
   const { main, card } = createLayout();
@@ -564,6 +729,18 @@ export function renderScene(
   gateText.className = "font-story text-xl leading-relaxed";
   appendStoryText(gateText, gate.text, state.memories);
   card.append(gateText);
+
+  if (room) {
+    card.append(
+      createExplorationPanel({
+        room,
+        inspectedDetail,
+        memories: state.memories,
+        onInspectObject,
+        onCloseInspection
+      })
+    );
+  }
 
   const choiceList = document.createElement("div");
   choiceList.className = "flex flex-col gap-3 pt-2";
@@ -893,7 +1070,16 @@ export function renderEnding(container, state, onPlayAgain) {
 
 export function renderUtilityBar(
   container,
-  { onNewGame, showStorageWarning, quickSpend = false, onToggleQuickSpend }
+  {
+    onNewGame,
+    showStorageWarning,
+    reducedMotion = false,
+    onToggleReducedMotion,
+    quickSpend = false,
+    onToggleQuickSpend,
+    journalClueCount = 0,
+    onOpenJournal = null
+  }
 ) {
   const host = container.querySelector("main > section") ?? container;
 
@@ -908,14 +1094,40 @@ export function renderUtilityBar(
 
   const bar = document.createElement("div");
   bar.dataset.utilityBar = "true";
+  bar.setAttribute("role", "region");
+  bar.setAttribute("aria-label", "Game preferences and controls");
   bar.className = "pt-2 flex flex-wrap items-center justify-end gap-2 text-xs";
+
+  if (onOpenJournal) {
+    const journalBtn = document.createElement("button");
+    journalBtn.type = "button";
+    journalBtn.dataset.openJournal = "true";
+    journalBtn.setAttribute("aria-keyshortcuts", "j");
+    journalBtn.className = "journal-trigger-btn px-3 py-1.5 rounded-sm border transition font-medium";
+    journalBtn.textContent = journalClueCount > 0
+      ? `Journal (${journalClueCount})`
+      : "Journal";
+    journalBtn.addEventListener("click", () => onOpenJournal());
+    bar.append(journalBtn);
+  }
+
+  if (onToggleReducedMotion) {
+    const motionBtn = document.createElement("button");
+    motionBtn.type = "button";
+    motionBtn.dataset.reducedMotionToggle = "true";
+    motionBtn.setAttribute("aria-pressed", String(reducedMotion));
+    motionBtn.className = "px-3 py-1.5 rounded-sm border border-current/25 hover:border-current/70 opacity-80 hover:opacity-100 transition";
+    motionBtn.textContent = `Reduced motion: ${reducedMotion ? "On" : "Off"}`;
+    motionBtn.addEventListener("click", onToggleReducedMotion);
+    bar.append(motionBtn);
+  }
 
   if (onToggleQuickSpend) {
     const quickSpendBtn = document.createElement("button");
     quickSpendBtn.type = "button";
     quickSpendBtn.dataset.quickSpendToggle = "true";
     quickSpendBtn.setAttribute("aria-pressed", String(quickSpend));
-    quickSpendBtn.className = "px-3 py-1.5 rounded border border-current/25 hover:border-current/70 opacity-75 hover:opacity-100 transition";
+    quickSpendBtn.className = "px-3 py-1.5 rounded-sm border border-current/25 hover:border-current/70 opacity-80 hover:opacity-100 transition";
     quickSpendBtn.textContent = `Quick spend: ${quickSpend ? "On" : "Off"}`;
     quickSpendBtn.addEventListener("click", onToggleQuickSpend);
     bar.append(quickSpendBtn);
@@ -967,4 +1179,245 @@ export function renderUtilityBar(
   confirmBox.append(promptText, confirmBtn, cancelBtn);
   bar.append(newGameBtn, confirmBox);
   host.append(bar);
+}
+
+export function renderJournalModal(
+  container,
+  journalData,
+  state,
+  { activeTab = "clues", onSelectTab, onClose }
+) {
+  const backdrop = document.createElement("div");
+  backdrop.className = "journal-backdrop";
+  backdrop.dataset.journalModal = "true";
+  backdrop.addEventListener("click", event => {
+    if (event.target === backdrop && onClose) {
+      onClose();
+    }
+  });
+
+  const dialog = document.createElement("section");
+  dialog.className = "journal-dialog";
+  dialog.setAttribute("role", "dialog");
+  dialog.setAttribute("aria-modal", "true");
+  dialog.setAttribute("aria-labelledby", "journal-modal-title");
+
+  const header = document.createElement("header");
+  header.className = "flex items-start justify-between gap-4 border-b border-current/15 pb-3";
+
+  const titleGroup = document.createElement("div");
+  titleGroup.className = "space-y-0.5";
+
+  const title = document.createElement("h2");
+  title.id = "journal-modal-title";
+  title.className = "font-display text-lg tracking-widest uppercase";
+  title.textContent = "Investigation Journal";
+
+  const subtitle = document.createElement("p");
+  subtitle.className = "text-xs opacity-70";
+  subtitle.textContent = `${journalData.clues.length} / ${journalData.totalClues} clues · ${journalData.notes.length} notes · ${journalData.unresolvedMysteries.length} unresolved`;
+
+  titleGroup.append(title, subtitle);
+
+  const closeBtn = document.createElement("button");
+  closeBtn.type = "button";
+  closeBtn.dataset.closeJournal = "true";
+  closeBtn.className = "px-3 py-1.5 rounded border border-current/30 hover:border-current/75 text-xs uppercase tracking-wider transition";
+  closeBtn.setAttribute("aria-label", "Close Investigation Journal");
+  closeBtn.textContent = "Close";
+  if (onClose) {
+    closeBtn.addEventListener("click", onClose);
+  }
+
+  header.append(titleGroup, closeBtn);
+  dialog.append(header);
+
+  const tabs = [
+    { id: "clues", label: `Clues (${journalData.clues.length})` },
+    { id: "notes", label: `Notes (${journalData.notes.length})` },
+    { id: "mysteries", label: `Mysteries (${journalData.unresolvedMysteries.length})` }
+  ];
+
+  const tabBar = document.createElement("div");
+  tabBar.className = "flex flex-wrap gap-2 pt-3";
+  tabBar.setAttribute("role", "tablist");
+  tabBar.setAttribute("aria-label", "Journal sections");
+
+  for (const tab of tabs) {
+    const isActive = activeTab === tab.id;
+    const tabBtn = document.createElement("button");
+    tabBtn.type = "button";
+    tabBtn.role = "tab";
+    tabBtn.id = `journal-tab-${tab.id}`;
+    tabBtn.dataset.journalTab = tab.id;
+    tabBtn.setAttribute("aria-selected", String(isActive));
+    tabBtn.setAttribute("aria-controls", `journal-panel-${tab.id}`);
+    tabBtn.className = isActive
+      ? "journal-tab is-active px-3 py-1.5 rounded border text-xs uppercase tracking-wider transition"
+      : "journal-tab px-3 py-1.5 rounded border border-current/25 text-xs uppercase tracking-wider opacity-75 hover:opacity-100 transition";
+    tabBtn.textContent = tab.label;
+    if (onSelectTab) {
+      tabBtn.addEventListener("click", () => onSelectTab(tab.id));
+    }
+    tabBar.append(tabBtn);
+  }
+  dialog.append(tabBar);
+
+  const body = document.createElement("div");
+  body.id = `journal-panel-${activeTab}`;
+  body.setAttribute("role", "tabpanel");
+  body.setAttribute("aria-labelledby", `journal-tab-${activeTab}`);
+  body.className = "journal-body pt-4 space-y-3";
+
+  if (activeTab === "clues") {
+    if (journalData.clues.length === 0) {
+      const empty = document.createElement("p");
+      empty.className = "font-story italic text-base opacity-70";
+      empty.textContent = "No clues recorded yet. Inspect objects inside any memory door to gather clues.";
+      body.append(empty);
+    } else {
+      for (const clue of journalData.clues) {
+        const item = document.createElement("article");
+        item.className = "rounded-lg border border-current/20 p-3.5 space-y-1.5";
+        item.dataset.journalClue = clue.id;
+
+        const meta = document.createElement("div");
+        meta.className = "flex flex-wrap items-center justify-between gap-2 text-xs opacity-75";
+
+        const source = document.createElement("span");
+        source.textContent = `${clue.settingIcon} ${clue.settingTitle} · ${clue.objectName}`;
+        meta.append(source);
+
+        if (clue.memoryAltered) {
+          const tag = document.createElement("span");
+          tag.className = "explore-memory-tag text-[10px] uppercase tracking-wider px-2 py-0.5 rounded";
+          tag.textContent = "Memory shifted";
+          meta.append(tag);
+        }
+
+        const heading = document.createElement("h3");
+        heading.className = "font-display text-sm tracking-wide";
+        heading.style.color = "var(--accent)";
+        heading.textContent = clue.title;
+
+        const summary = document.createElement("p");
+        summary.className = "font-story text-base leading-relaxed";
+        appendStoryText(summary, clue.summary, state.memories);
+
+        item.append(meta, heading, summary);
+        body.append(item);
+      }
+    }
+  } else if (activeTab === "notes") {
+    if (journalData.notes.length === 0) {
+      const empty = document.createElement("p");
+      empty.className = "font-story italic text-base opacity-70";
+      empty.textContent = "No notes written yet. At the end of each loop, your sealed note will appear here.";
+      body.append(empty);
+    } else {
+      for (const note of [...journalData.notes].reverse()) {
+        const item = document.createElement("article");
+        item.className = "rounded-lg border border-current/20 px-4 py-3 space-y-1";
+
+        const label = document.createElement("div");
+        label.className = "text-xs uppercase tracking-wider opacity-65";
+        label.textContent = `Loop ${note.loop}`;
+
+        const text = document.createElement("p");
+        text.className = "font-note text-2xl leading-snug break-words";
+        if (note.isEmpty) {
+          text.classList.add("opacity-55", "italic");
+          text.textContent = "(Left blank)";
+        } else {
+          appendCorruptedNoteText(text, note.text);
+        }
+
+        item.append(label, text);
+        body.append(item);
+      }
+    }
+  } else {
+    const unresolvedHeading = document.createElement("h3");
+    unresolvedHeading.className = "text-xs uppercase tracking-wider opacity-70";
+    unresolvedHeading.textContent = "Unresolved Mysteries";
+    body.append(unresolvedHeading);
+
+    if (journalData.unresolvedMysteries.length === 0) {
+      const allSolved = document.createElement("p");
+      allSolved.className = "font-story italic text-base opacity-75";
+      allSolved.textContent = "Every mystery across the four doors has been uncovered.";
+      body.append(allSolved);
+    } else {
+      for (const mystery of journalData.unresolvedMysteries) {
+        const card = document.createElement("article");
+        card.className = "rounded-lg border border-current/20 p-3.5 space-y-1.5";
+        card.dataset.journalMystery = mystery.id;
+
+        const top = document.createElement("div");
+        top.className = "flex items-center justify-between gap-2 text-xs opacity-75";
+
+        const loc = document.createElement("span");
+        loc.textContent = `${mystery.settingIcon} ${mystery.settingTitle}`;
+
+        const prog = document.createElement("span");
+        prog.className = "tabular-nums";
+        prog.textContent = `${mystery.foundCount} / ${mystery.totalCount} clues`;
+
+        top.append(loc, prog);
+
+        const titleEl = document.createElement("h4");
+        titleEl.className = "font-display text-sm tracking-wide";
+        titleEl.textContent = mystery.title;
+
+        const promptEl = document.createElement("p");
+        promptEl.className = "font-story text-base leading-relaxed opacity-90";
+        appendStoryText(promptEl, mystery.prompt, state.memories);
+
+        card.append(top, titleEl, promptEl);
+        body.append(card);
+      }
+    }
+
+    if (journalData.resolvedMysteries.length > 0) {
+      const resolvedHeading = document.createElement("h3");
+      resolvedHeading.className = "text-xs uppercase tracking-wider opacity-70 pt-3";
+      resolvedHeading.textContent = "Uncovered Truths";
+      body.append(resolvedHeading);
+
+      for (const mystery of journalData.resolvedMysteries) {
+        const card = document.createElement("article");
+        card.className = "rounded-lg border p-3.5 space-y-1.5";
+        card.style.borderColor = "color-mix(in srgb, var(--accent) 45%, transparent)";
+        card.dataset.journalMystery = mystery.id;
+
+        const top = document.createElement("div");
+        top.className = "flex items-center justify-between gap-2 text-xs";
+
+        const loc = document.createElement("span");
+        loc.className = "opacity-75";
+        loc.textContent = `${mystery.settingIcon} ${mystery.settingTitle}`;
+
+        const badge = document.createElement("span");
+        badge.style.color = "var(--accent)";
+        badge.textContent = "Resolved";
+
+        top.append(loc, badge);
+
+        const titleEl = document.createElement("h4");
+        titleEl.className = "font-display text-sm tracking-wide";
+        titleEl.textContent = mystery.title;
+
+        const resEl = document.createElement("p");
+        resEl.className = "font-story text-base leading-relaxed";
+        appendStoryText(resEl, mystery.resolution, state.memories);
+
+        card.append(top, titleEl, resEl);
+        body.append(card);
+      }
+    }
+  }
+
+  dialog.append(body);
+  backdrop.append(dialog);
+  container.append(backdrop);
 }
