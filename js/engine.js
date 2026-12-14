@@ -10,7 +10,8 @@ import { MEMORIES } from "./data/memories.js";
 import { clampNoteText, corruptNote as applyNoteCorruption } from "./notes.js";
 import { clearSave, loadState, saveState } from "./storage.js";
 
-const STATE_VERSION = 1;
+const STATE_VERSION = 2;
+const ACCEPTED_SAVE_VERSIONS = [1, STATE_VERSION];
 const VALID_PHASES = new Set(["hub", "scene", "result", "note", "final", "ending"]);
 
 let state = createInitialState();
@@ -32,7 +33,76 @@ function createInitialState() {
     lastText: "",
     warnedAboutSpending: false,
     showSpendWarning: false,
-    ending: null
+    ending: null,
+    discoveredClues: [],
+    inspectedObjects: [],
+    selectedObjectId: null
+  };
+}
+
+function uniqueStrings(list) {
+  if (!Array.isArray(list)) return [];
+  const seen = new Set();
+  const out = [];
+  for (const item of list) {
+    if (typeof item === "string" && item.length > 0 && !seen.has(item)) {
+      seen.add(item);
+      out.push(item);
+    }
+  }
+  return out;
+}
+
+function isMemorySpent(cardId, memories = state.memories) {
+  if (!cardId) return false;
+  return memories.some(memory => memory.id === cardId && memory.spent);
+}
+
+function collectAllClueEntries() {
+  const entries = [];
+  for (const setting of SETTINGS) {
+    const rooms = setting.exploration?.rooms;
+    if (!rooms || typeof rooms !== "object") continue;
+    for (const room of Object.values(rooms)) {
+      for (const obj of room.objects ?? []) {
+        if (!obj.clue) continue;
+        entries.push({
+          clue: obj.clue,
+          object: obj,
+          setting
+        });
+      }
+    }
+  }
+  return entries;
+}
+
+function resolveClueView(clue, memories = state.memories) {
+  const shift = clue.memoryShift;
+  const shifted = Boolean(shift && isMemorySpent(shift.cardId, memories));
+  return {
+    id: clue.id,
+    title: shifted && shift.title ? shift.title : clue.title,
+    summary: shifted && shift.summary ? shift.summary : clue.summary,
+    mysteryId: clue.mysteryId ?? null,
+    memoryAltered: shifted
+  };
+}
+
+function resolveObjectView(object, memories = state.memories) {
+  const shift = object.memoryShift;
+  const objectShifted = Boolean(shift && isMemorySpent(shift.cardId, memories));
+  const resolvedClue = object.clue ? resolveClueView(object.clue, memories) : null;
+  return {
+    id: object.id,
+    name: object.name,
+    icon: object.icon,
+    description: objectShifted && shift.description ? shift.description : object.description,
+    hiddenInfo: objectShifted && shift.hiddenInfo !== undefined
+      ? shift.hiddenInfo
+      : (object.hiddenInfo ?? ""),
+    memoryAltered: objectShifted || Boolean(resolvedClue?.memoryAltered),
+    clue: resolvedClue
   };
 }
 
@@ -83,14 +153,21 @@ function hydrateState(saved) {
     lastText: typeof saved.lastText === "string" ? saved.lastText : "",
     warnedAboutSpending: Boolean(saved.warnedAboutSpending),
     showSpendWarning: Boolean(saved.showSpendWarning),
-    ending: typeof saved.ending === "string" ? saved.ending : null
+    ending: typeof saved.ending === "string" ? saved.ending : null,
+    discoveredClues: uniqueStrings(saved.discoveredClues),
+    inspectedObjects: uniqueStrings(saved.inspectedObjects),
+    selectedObjectId: typeof saved.selectedObjectId === "string" ? saved.selectedObjectId : null
   };
 }
 
 export function loadGame(storage) {
-  const result = loadState(STATE_VERSION, storage);
+  const result = loadState(STATE_VERSION, storage, { acceptedVersions: ACCEPTED_SAVE_VERSIONS });
   if (result.state) {
     state = hydrateState(result.state);
+    // Persist migrated v1 saves in the current schema so future loads stay up to date.
+    if (result.state.version !== STATE_VERSION) {
+      saveGame(storage);
+    }
     return true;
   }
   state = createInitialState();
@@ -114,6 +191,7 @@ export function enterSetting(settingId) {
   state.lastResult = null;
   state.lastText = "";
   state.showSpendWarning = false;
+  state.selectedObjectId = null;
   saveGame();
   return true;
 }
@@ -184,6 +262,7 @@ export function chooseOption(choiceId) {
     state.phase = "result";
     state.lastResult = "fail";
     state.lastText = gate.fail.text;
+    state.selectedObjectId = null;
     saveGame();
     return state;
   }
@@ -214,11 +293,13 @@ export function chooseOption(choiceId) {
     state.phase = "result";
     state.lastResult = "success";
     state.lastText = setting.success.text;
+    state.selectedObjectId = null;
   } else {
     state.gateIndex += 1;
     state.phase = "scene";
     state.lastResult = null;
     state.lastText = gate.pass;
+    state.selectedObjectId = null;
   }
 
   saveGame();
@@ -240,6 +321,7 @@ export function submitNote(text) {
   state.lastResult = null;
   state.lastText = "";
   state.showSpendWarning = false;
+  state.selectedObjectId = null;
 
   // Check fragments before the loop cap so completing the final setting on loop === MAX_LOOPS still unlocks the final door.
   if (state.completed.length === SETTINGS.length) {
@@ -307,6 +389,7 @@ export function debugCompleteCurrentSetting() {
   state.lastResult = null;
   state.lastText = "";
   state.showSpendWarning = false;
+  state.selectedObjectId = null;
   state.phase = "hub";
   saveGame();
   return true;
@@ -324,6 +407,7 @@ export function debugSkipToFinalDoor() {
   state.lastResult = null;
   state.lastText = "";
   state.showSpendWarning = false;
+  state.selectedObjectId = null;
   state.ending = null;
   state.phase = "final";
   saveGame();
@@ -342,4 +426,154 @@ export function debugSetLoop(loopNumber) {
 
 export function debugClearSave(storage) {
   return clearSave(storage);
+}
+
+export function getCurrentRoom() {
+  const setting = findCurrentSetting();
+  const gate = getCurrentGate();
+  if (!setting || !gate) return null;
+  const room = setting.exploration?.rooms?.[gate.id];
+  if (!room || !Array.isArray(room.objects) || room.objects.length === 0) {
+    return null;
+  }
+
+  return {
+    gateId: gate.id,
+    name: room.name,
+    objects: room.objects.map(obj => ({
+      id: obj.id,
+      name: obj.name,
+      icon: obj.icon,
+      inspected: state.inspectedObjects.includes(obj.id),
+      hasClue: Boolean(obj.clue),
+      clueDiscovered: Boolean(obj.clue && state.discoveredClues.includes(obj.clue.id)),
+      selected: state.selectedObjectId === obj.id
+    }))
+  };
+}
+
+export function getInspectedObjectDetail(objectId = state.selectedObjectId) {
+  if (!objectId) return null;
+  const setting = findCurrentSetting();
+  const gate = getCurrentGate();
+  if (!setting || !gate) return null;
+  const room = setting.exploration?.rooms?.[gate.id];
+  const rawObject = room?.objects?.find(obj => obj.id === objectId) ?? null;
+  if (!rawObject) return null;
+
+  return {
+    ...resolveObjectView(rawObject, state.memories),
+    inspected: state.inspectedObjects.includes(rawObject.id),
+    clueDiscovered: Boolean(rawObject.clue && state.discoveredClues.includes(rawObject.clue.id))
+  };
+}
+
+export function inspectObject(objectId) {
+  if (state.phase !== "scene") {
+    return { inspected: false, objectId: null, newlyDiscoveredClue: null };
+  }
+  const setting = findCurrentSetting();
+  const gate = getCurrentGate();
+  const room = setting?.exploration?.rooms?.[gate?.id];
+  const rawObject = room?.objects?.find(obj => obj.id === objectId) ?? null;
+  if (!rawObject) {
+    return { inspected: false, objectId: null, newlyDiscoveredClue: null };
+  }
+
+  state.selectedObjectId = rawObject.id;
+  if (!state.inspectedObjects.includes(rawObject.id)) {
+    state.inspectedObjects.push(rawObject.id);
+  }
+
+  let newlyDiscoveredClue = null;
+  if (rawObject.clue && !state.discoveredClues.includes(rawObject.clue.id)) {
+    state.discoveredClues.push(rawObject.clue.id);
+    newlyDiscoveredClue = resolveClueView(rawObject.clue, state.memories);
+  }
+
+  saveGame();
+  return {
+    inspected: true,
+    objectId: rawObject.id,
+    newlyDiscoveredClue
+  };
+}
+
+export function closeObjectInspection() {
+  if (state.selectedObjectId === null) return false;
+  state.selectedObjectId = null;
+  saveGame();
+  return true;
+}
+
+export function getDiscoveredClues() {
+  const discoveredSet = new Set(state.discoveredClues);
+  const allEntries = collectAllClueEntries();
+  const byId = new Map(allEntries.map(entry => [entry.clue.id, entry]));
+
+  const clues = [];
+  for (const clueId of state.discoveredClues) {
+    if (!discoveredSet.has(clueId)) continue;
+    const entry = byId.get(clueId);
+    if (!entry) continue;
+    const resolved = resolveClueView(entry.clue, state.memories);
+    clues.push({
+      ...resolved,
+      settingId: entry.setting.id,
+      settingTitle: entry.setting.title,
+      settingTheme: entry.setting.theme,
+      settingIcon: entry.setting.door.icon,
+      objectName: entry.object.name
+    });
+  }
+  return clues;
+}
+
+export function getJournalData() {
+  const allClueEntries = collectAllClueEntries();
+  const discoveredSet = new Set(state.discoveredClues);
+  const clues = getDiscoveredClues();
+  const notes = state.notes.map((raw, index) => ({
+    loop: index + 1,
+    text: corruptNote(raw, state.memories),
+    isEmpty: raw.trim().length === 0
+  }));
+
+  const unresolvedMysteries = [];
+  const resolvedMysteries = [];
+
+  for (const setting of SETTINGS) {
+    const mysteries = setting.exploration?.mysteries ?? [];
+    for (const mystery of mysteries) {
+      const clueIds = Array.isArray(mystery.clueIds) ? mystery.clueIds : [];
+      const foundCount = clueIds.filter(id => discoveredSet.has(id)).length;
+      const isResolved = clueIds.length > 0 && foundCount >= clueIds.length;
+      const entry = {
+        id: mystery.id,
+        title: mystery.title,
+        prompt: mystery.prompt,
+        resolution: mystery.resolution ?? "",
+        settingId: setting.id,
+        settingTitle: setting.title,
+        settingTheme: setting.theme,
+        settingIcon: setting.door.icon,
+        foundCount,
+        totalCount: clueIds.length,
+        resolved: isResolved
+      };
+      if (isResolved) {
+        resolvedMysteries.push(entry);
+      } else {
+        unresolvedMysteries.push(entry);
+      }
+    }
+  }
+
+  return {
+    clues,
+    totalClues: allClueEntries.length,
+    notes,
+    unresolvedMysteries,
+    resolvedMysteries
+  };
 }

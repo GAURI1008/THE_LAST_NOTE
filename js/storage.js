@@ -21,10 +21,11 @@ export function saveState(state, storage = getDefaultStorage()) {
 }
 
 /**
- * Loads the saved game state if present and matching expectedVersion.
+ * Loads the saved game state if present and matching expectedVersion
+ * (or any version in options.acceptedVersions for safe migration).
  * Corrupted JSON or mismatched versions are discarded quietly without crashing.
  */
-export function loadState(expectedVersion, storage = getDefaultStorage()) {
+export function loadState(expectedVersion, storage = getDefaultStorage(), options = {}) {
   let raw = null;
   try {
     if (!storage || typeof storage.getItem !== "function") {
@@ -39,13 +40,17 @@ export function loadState(expectedVersion, storage = getDefaultStorage()) {
     return { ok: true, state: null };
   }
 
+  const acceptedVersions = Array.isArray(options.acceptedVersions) && options.acceptedVersions.length > 0
+    ? options.acceptedVersions
+    : [expectedVersion];
+
   try {
     const parsed = JSON.parse(raw);
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
       clearSave(storage);
       return { ok: true, state: null };
     }
-    if (parsed.version !== expectedVersion) {
+    if (!acceptedVersions.includes(parsed.version)) {
       // Discard outdated or incompatible save versions quietly.
       clearSave(storage);
       return { ok: true, state: null };

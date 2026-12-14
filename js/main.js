@@ -18,6 +18,7 @@ import { captureNoteSnapshot, playSealAnimation } from "./effects/sealAnimation.
 import {
   chooseEnding,
   chooseOption,
+  closeObjectInspection,
   confirmResult,
   consumeStorageWarning,
   debugClearSave,
@@ -28,8 +29,12 @@ import {
   enterFinalDoor,
   enterSetting,
   getCurrentGate,
+  getCurrentRoom,
   getGateChoices,
+  getInspectedObjectDetail,
+  getJournalData,
   getState,
+  inspectObject,
   isFinalDoorUnlocked,
   latestNoteCorrupted,
   loadGame,
@@ -43,6 +48,7 @@ import {
   renderEnding,
   renderFinal,
   renderHub,
+  renderJournalModal,
   renderNote,
   renderResult,
   renderScene,
@@ -104,6 +110,43 @@ let reducedMotion = loadReducedMotionPreference();
 let quickSpend = loadQuickSpendPreference(reducedMotion);
 let hasSave = false;
 let lastKnownFinalUnlocked = false;
+let journalOpen = false;
+let journalTab = "clues";
+
+function handleInspectObject(objectId) {
+  const result = inspectObject(objectId);
+  if (!result.inspected) return;
+  render();
+  if (result.newlyDiscoveredClue) {
+    announceToScreenReader(`Clue discovered: ${result.newlyDiscoveredClue.title}. Added to Investigation Journal.`);
+  }
+  app.querySelector(`[data-explore-object="${objectId}"]`)?.focus();
+}
+
+function handleCloseInspection() {
+  if (!closeObjectInspection()) return;
+  render();
+}
+
+function handleOpenJournal(tab = journalTab) {
+  journalTab = tab;
+  journalOpen = true;
+  render();
+  app.querySelector('[data-close-journal="true"]')?.focus();
+}
+
+function handleCloseJournal() {
+  if (!journalOpen) return;
+  journalOpen = false;
+  render();
+  app.querySelector('[data-open-journal="true"]')?.focus();
+}
+
+function handleSelectJournalTab(tab) {
+  journalTab = tab;
+  render();
+  app.querySelector(`[data-journal-tab="${tab}"]`)?.focus();
+}
 
 function handleEnterSetting(settingId) {
   enterSetting(settingId);
@@ -196,6 +239,8 @@ function handlePlayAgain() {
   startNewGame();
   hasSave = false;
   showTitle = false;
+  journalOpen = false;
+  journalTab = "clues";
   render();
 }
 
@@ -225,17 +270,28 @@ function handleDebugClearSave() {
 }
 
 function renderExtras() {
+  const state = getState();
   renderUtilityBar(app, {
     onNewGame: handlePlayAgain,
     showStorageWarning: consumeStorageWarning(),
     reducedMotion,
     onToggleReducedMotion: handleToggleReducedMotion,
     quickSpend,
-    onToggleQuickSpend: handleToggleQuickSpend
+    onToggleQuickSpend: handleToggleQuickSpend,
+    journalClueCount: state.discoveredClues.length,
+    onOpenJournal: handleOpenJournal
   });
 
+  if (journalOpen) {
+    renderJournalModal(app, getJournalData(), state, {
+      activeTab: journalTab,
+      onSelectTab: handleSelectJournalTab,
+      onClose: handleCloseJournal
+    });
+  }
+
   if (isDebugMode) {
-    renderDebugPanel(app, getState(), {
+    renderDebugPanel(app, state, {
       onSpendAll: handleDebugSpendAll,
       onCompleteSetting: handleDebugCompleteSetting,
       onSkipToFinal: handleDebugSkipToFinal,
@@ -248,8 +304,24 @@ function renderExtras() {
 function handleGlobalKeydown(event) {
   if (showTitle || event.ctrlKey || event.metaKey || event.altKey) return;
 
+  if (journalOpen) {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      handleCloseJournal();
+    }
+    return;
+  }
+
   const tagName = event.target?.tagName;
   if (tagName === "INPUT" || tagName === "TEXTAREA" || tagName === "SELECT") {
+    return;
+  }
+
+  if (event.key === "j" || event.key === "J") {
+    event.preventDefault();
+    if (!event.repeat) {
+      handleOpenJournal();
+    }
     return;
   }
 
@@ -412,7 +484,13 @@ function render() {
     const gate = getCurrentGate();
     const choices = getGateChoices();
     if (gate && setting) {
-      renderScene(app, setting, state, gate, choices, handleChoose, latestNoteCorrupted(), { quickSpend });
+      renderScene(app, setting, state, gate, choices, handleChoose, latestNoteCorrupted(), {
+        quickSpend,
+        room: getCurrentRoom(),
+        inspectedDetail: getInspectedObjectDetail(),
+        onInspectObject: handleInspectObject,
+        onCloseInspection: handleCloseInspection
+      });
     }
   }
 
