@@ -57,6 +57,19 @@ export default {
     rooms: {
       "ship-1": {
         name: "The Tilting Deck",
+        atmosphere: "Salt spray stings the deck rails while the hull groans beneath the storm. Every wave feels dangerously close to something you promised to protect.",
+        environmentShifts: [
+          {
+            cardId: "rain",
+            atmosphere: "Water still lashes the tilting deck, yet the storm has lost its scent and edge—like rain watched through soundproof glass.",
+            visualMood: "hollow"
+          },
+          {
+            cardId: "devface",
+            atmosphere: "The cold deck tilts toward Cabin 417, pulling you down with an ache whose face you can no longer picture.",
+            visualMood: "faded"
+          }
+        ],
         objects: [
           {
             id: "ship-brass-plate",
@@ -90,7 +103,8 @@ export default {
               cardId: "rain",
               description: "Black water swells against the thick glass. The storm outside has no scent at all—only wet glass and white noise.",
               hiddenInfo: "Drops streak the pane, but the storm feels sealed behind glass you cannot name."
-            }
+            },
+            fragmentId: "frag-ship-radio"
           },
           {
             id: "ship-manifest",
@@ -112,12 +126,31 @@ export default {
                 summary: "A waterlogged slip marks Cabin 417 on the lower deck, its passenger name dissolved into blank blue ink."
               },
               mysteryId: "mystery-ship-cabin"
-            }
+            },
+            crossLocationNotes: [
+              {
+                condition: { clueId: "clue-hospital-chart" },
+                text: "Seeing the cabin number again after the hospital chart makes the timeline click: the rescue admission on 09/22 began right here on this tilting deck."
+              }
+            ]
           }
         ]
       },
       "ship-2": {
         name: "The Flooded Corridor",
+        atmosphere: "Black seawater sloshes against the cabin doors, lit by an emergency bulb flickering over the port stairwell.",
+        environmentShifts: [
+          {
+            cardId: "devface",
+            atmosphere: "The flooded corridor feels eerily empty—you hold a child's yellow jacket without remembering whose small hands folded it.",
+            visualMood: "faded"
+          },
+          {
+            cardId: "school",
+            atmosphere: "The bulkhead markings blur into unfamiliar lines, as if the habit of reading signs in a hurry has loosened.",
+            visualMood: "hollow"
+          }
+        ],
         objects: [
           {
             id: "ship-yellow-jacket",
@@ -130,6 +163,13 @@ export default {
               description: "A child's yellow rain jacket lies folded on the bunk. Your chest tightens, even though no face comes to mind.",
               hiddenInfo: "A smooth pebble sits in the pocket. You keep it without knowing why."
             },
+            fragmentId: "frag-ship-note",
+            crossLocationNotes: [
+              {
+                condition: { visitedSetting: "hospital" },
+                text: "After seeing the visitor's chair in the hospital ward, you realize why you could never drop this jacket—it was the last dry piece of home you carried out of the sea."
+              }
+            ],
             clue: {
               id: "clue-ship-jacket",
               title: "Jacket with a Torn Tag",
@@ -170,6 +210,19 @@ export default {
       },
       "ship-3": {
         name: "The Lifeboat Davits",
+        atmosphere: "Wind whips across the lowering davits. Below the rail, Mara leans out over the black swell, refusing to let the ropes slip.",
+        environmentShifts: [
+          {
+            cardId: "mum",
+            atmosphere: "The wind drowns the warmth out of every shout from the lifeboat, leaving only urgent syllables over black water.",
+            visualMood: "hollow"
+          },
+          {
+            cardId: "name",
+            atmosphere: "Someone on the lifeboat is calling a name into the spray, and it takes you a beat too long to realize they mean you.",
+            visualMood: "faded"
+          }
+        ],
         objects: [
           {
             id: "ship-lanyard",
@@ -260,6 +313,7 @@ export default {
               label: "Fire the flare for Mara's lifeboat",
               summary: "You trusted Mara and fired the storm flare from the port stairwell, signalling the launch early.",
               consequenceNote: "Mara spots your flare before you reach the davits and braces a lifeline.",
+              trustEffects: { mara: 1 },
               memoryVariant: {
                 cardId: "mum",
                 summary: "You fired the storm flare toward the shouting crew on the water, trusting a steadiness you could no longer name."
@@ -270,6 +324,7 @@ export default {
               label: "Keep the flare dark and sweep the lower berths",
               summary: "You held back the flare to sweep the flooding corridor one last time for anyone left behind.",
               consequenceNote: "You arrive late at the davits, carrying a waterlogged berth tag that follows you into later memories.",
+              trustEffects: { mara: -1 },
               memoryVariant: {
                 cardId: "devface",
                 summary: "You swept the flooding corridor in the dark, searching for someone whose face had already slipped away."
@@ -278,6 +333,69 @@ export default {
           ]
         },
         journalSolvedSummary: "Plotted the port-stairway escape from Cabin 417 and unlatched the storm-flare locker."
+      }
+    },
+    dialogues: {
+      "ship-3": {
+        id: "dialogue-ship-mara",
+        characterId: "mara",
+        speakerName: "Mara",
+        icon: "⚓",
+        role: "Lifeboat Deckhand",
+        greeting: "Mara braces one boot against the gunwale, knuckles white on the davit line. 'Don't freeze on me now—tell me you're coming down!'",
+        memoryShift: {
+          cardId: "mum",
+          greeting: "Mara shouts over the spray, her voice stripped of the familiar steadiness you once leaned on. 'Don't freeze on me—are you coming down or not?'"
+        },
+        crossLocationGreetings: [
+          {
+            condition: { choice: { key: "shipDecision", value: "trust_mara" } },
+            greeting: "Mara spots the crimson smoke still drifting off your coat and lets out a sharp breath of relief. 'Good flare—you bought us thirty seconds. Talk fast and grab the rope!'"
+          },
+          {
+            condition: { choice: { key: "shipDecision", value: "search_berths" } },
+            greeting: "Mara's jaw tightens as she sees you emerge late from the flooded stairwell. 'You went back into the dark without signalling? I nearly lost the davit holding for you!'"
+          }
+        ],
+        topics: [
+          {
+            id: "mara-why-hold",
+            label: "Ask why she held the last boat against orders",
+            trustDelta: 1,
+            choiceKey: "maraBond",
+            choiceValue: "understood_duty",
+            reply: "'Because the manifest showed someone still on the lower deck,' Mara shouts back, steadying the rope. 'My captain said cut loose at two-fifteen. I wasn't leaving you in the dark for a schedule.'",
+            memoryShift: {
+              cardId: "name",
+              reply: "'Because Cabin 417 wasn't accounted for,' Mara shouts back. 'I didn't even know your name—I just wasn't leaving someone down there alone.'"
+            },
+            insight: "Mara disobeyed launch orders at 02:15 to wait for Cabin 417."
+          },
+          {
+            id: "mara-ask-cabin",
+            label: "Ask if anyone else made it out of Cabin 417",
+            requiresClueId: "clue-ship-jacket",
+            trustDelta: 1,
+            choiceKey: "maraCabinTruth",
+            choiceValue: "asked_truth",
+            reply: "Mara's eyes drop to the small yellow jacket clutched against your chest, and her anger softens into grief. '{{devface:Dev|The little one}} was already on the first launch, safe with {{mum:your mother|your family}}. You went back for the jacket alone—and the sea caught you.'",
+            memoryShift: {
+              cardId: "devface",
+              reply: "Mara's eyes drop to the small yellow jacket against your chest. 'The child who wore that was already on the first boat, safe. You went back for the coat—and the water took the corridor.'"
+            },
+            insight: "Mara confirms Dev was already safe on the first lifeboat; you went back for the jacket alone."
+          },
+          {
+            id: "mara-hospital-link",
+            label: "Tell her about the sea-rescue admission chart on 09/22",
+            requiresClueId: "clue-hospital-chart",
+            trustDelta: 1,
+            choiceKey: "linkedShipHospital",
+            choiceValue: "told_mara",
+            reply: "A fierce, startled smile breaks across Mara's wet face. 'Then I did haul you out. Tell whoever is sitting beside your bed on 09/22 that the port davits held.'",
+            insight: "Mara's rescue directly connects to your 09/22 admission in Nurse Ella's ward."
+          }
+        ]
       }
     }
   }

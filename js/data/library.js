@@ -62,6 +62,19 @@ export default {
     rooms: {
       "library-1": {
         name: "The Glowing Stacks",
+        atmosphere: "Tall wooden aisles breathe with ember-warm light. Every spine hums faintly with a moment you chose to keep—or trade away.",
+        environmentShifts: [
+          {
+            cardId: "school",
+            atmosphere: "The catalogue labels along the shelves look neat and orderly, yet the familiar slant of your own handwriting feels like a stranger's.",
+            visualMood: "faded"
+          },
+          {
+            cardId: "rain",
+            atmosphere: "Dry ash drifts between the lanterns; the weather cards at the front of the stacks have burned down to pale grey blanks.",
+            visualMood: "hollow"
+          }
+        ],
         objects: [
           {
             id: "library-ledger",
@@ -83,7 +96,14 @@ export default {
                 summary: "The Keeper's ledger lists every recent memory under the EMBER shelf, though the handwriting feels strangely distant."
               },
               mysteryId: "mystery-library-keeper"
-            }
+            },
+            fragmentId: "frag-library-flashback",
+            crossLocationNotes: [
+              {
+                condition: { choice: { key: "hospitalDecision", value: "hide_record" } },
+                text: "A fresh entry has been pencilled in the margin: 'Ward 09/22 addendum — filed beneath the mattress.' The Library remembers every truth you try to bury."
+              }
+            ]
           },
           {
             id: "library-lantern",
@@ -108,6 +128,19 @@ export default {
       },
       "library-2": {
         name: "The Reading Room",
+        atmosphere: "Velvet curtains hush the crackle of the stacks. On the centre table, a domed glass case glows softly around a humming book.",
+        environmentShifts: [
+          {
+            cardId: "song",
+            atmosphere: "The reading room is utterly still. The glass case no longer hums—it only vibrates faintly, like a tune reduced to a pulse.",
+            visualMood: "hollow"
+          },
+          {
+            cardId: "mum",
+            atmosphere: "The word engraved on the brass clasp looks stark and clinical without the gentle voice that used to speak it.",
+            visualMood: "faded"
+          }
+        ],
         objects: [
           {
             id: "library-glass-case",
@@ -141,12 +174,32 @@ export default {
               cardId: "song",
               description: "A faded gold ribbon lies beside the reading lamp, its stitched markings frayed into plain thread.",
               hiddenInfo: "Someone knotted the end three times so they wouldn't lose their place."
-            }
+            },
+            fragmentId: "frag-library-ribbon",
+            crossLocationNotes: [
+              {
+                condition: { clueId: "clue-hospital-clipboard" },
+                text: "Combined with Nurse Ella's shift log, the stitched bars make sense: this is the exact melody that made your pulse steady in Ward 09/22."
+              }
+            ]
           }
         ]
       },
       "library-3": {
         name: "The Keeper's Aisle",
+        atmosphere: "Lantern light narrows to a single aisle lined with volumes bound in your own handwriting. The Keeper waits beside the glass.",
+        environmentShifts: [
+          {
+            cardId: "name",
+            atmosphere: "Every spine along the left aisle bears a blank title plate, waiting for a name you traded away.",
+            visualMood: "faded"
+          },
+          {
+            cardId: "devface",
+            atmosphere: "One shelf near the floor glows colder than the rest, guarding a grief whose face has already slipped out of reach.",
+            visualMood: "hollow"
+          }
+        ],
         objects: [
           {
             id: "library-margin-note",
@@ -243,6 +296,7 @@ export default {
               label: "Keep the hidden ledger open",
               summary: "You left the unbound ledger open on the lectern, refusing to hide the grief any longer.",
               consequenceNote: "The Keeper lowers the shifting shelves ahead, lighting your way to Left 3.",
+              trustEffects: { keeper: 1 },
               memoryVariant: {
                 cardId: "school",
                 summary: "You left the unbound ledger open even though the careful handwriting inside no longer felt familiar."
@@ -253,6 +307,7 @@ export default {
               label: "Lock the ledger back behind the glass",
               summary: "You latched the hidden alcove shut, sparing yourself the heat of those pages for now.",
               consequenceNote: "Ash clings to your fingers as you leave the stacks, noticed by those you meet later.",
+              trustEffects: { keeper: -1 },
               memoryVariant: {
                 cardId: "song",
                 summary: "You locked the silent ledger back behind glass, leaving the reading room cold and still."
@@ -261,6 +316,65 @@ export default {
           ]
         },
         journalSolvedSummary: "Aligned EMBER and LULLABY on the recessed index lock to open the hidden archive alcove."
+      }
+    },
+    dialogues: {
+      "library-3": {
+        id: "dialogue-library-keeper",
+        characterId: "keeper",
+        speakerName: "The Keeper",
+        icon: "🕯️",
+        role: "Archivist of the Stacks",
+        greeting: "The Keeper rests one palm against the warm wood of the shelves. 'You always reach this aisle with ash on your sleeves. Before you take that book, ask what you're afraid to read.'",
+        memoryShift: {
+          cardId: "name",
+          greeting: "The Keeper watches you from the lantern shadow, their posture mirroring yours. 'Even without your own name, you walked straight to Left 3. Do you know why?'"
+        },
+        crossLocationGreetings: [
+          {
+            condition: { choice: { key: "hospitalDecision", value: "reveal_truth" } },
+            greeting: "The Keeper's lantern burns steadier than before. 'You left the hospital record out in the open for Nurse Ella. Maybe you really are done letting me hide the sharp pages for you.'"
+          },
+          {
+            condition: { choice: { key: "hospitalDecision", value: "hide_record" } },
+            greeting: "The Keeper tilts their head with a sad, familiar smile. 'You hid the addendum under the mattress in the ward, too. Don't pretend you don't understand why I built these shelves.'"
+          }
+        ],
+        topics: [
+          {
+            id: "keeper-why-hide",
+            label: "Ask why the Keeper makes you pay in memories to read",
+            trustDelta: 1,
+            choiceKey: "keeperBond",
+            choiceValue: "forgave_keeper",
+            reply: "'Because the night the hull went under, carrying everything at once nearly broke us,' the Keeper whispers. 'Every door, every lock, every quiet shelf was just a way of saying: not yet. Only what you can survive.'",
+            insight: "The Keeper's prices were never cruelty—they were an imperfect shield built to help you survive the trauma."
+          },
+          {
+            id: "keeper-confront-mirror",
+            label: "Point to the shelf mirror—confront them with your own reflection",
+            requiresClueId: "clue-library-mirror",
+            trustDelta: 1,
+            choiceKey: "keeperIdentity",
+            choiceValue: "accepted_self",
+            reply: "The Keeper stops hiding in the shadow and steps cleanly into the lantern light. Your own eyes look back. 'Then you already know,' they say gently. 'I'm not your jailer, {{name:Aria|my dear}}. I'm just the part of you waiting to be forgiven for hiding.'",
+            memoryShift: {
+              cardId: "name",
+              reply: "The Keeper steps into the lantern light, wearing your own tired face. 'Then you already know. Even if you spent your name to get here, I am still you—waiting to be folded back in.'"
+            },
+            insight: "Confronting the mirror reconciles you with the Keeper—no longer a stranger, but your own grief-shield."
+          },
+          {
+            id: "keeper-hospital-call",
+            label: "Tell the Keeper that HOME is still ringing in the hospital",
+            requiresClueId: "clue-hospital-phone",
+            trustDelta: 1,
+            choiceKey: "keeperToldHome",
+            choiceValue: "told_home",
+            reply: "For the first time, the glowing shelves grow completely still. 'Then the lock on Left 3 doesn't have to hold forever,' the Keeper murmurs. 'If {{mum:Mum is|they are}} still on the line, take the book—and don't leave yourself in here.'",
+            insight: "Hearing that HOME is still calling convinces the Keeper to let the archive open."
+          }
+        ]
       }
     }
   }

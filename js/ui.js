@@ -525,24 +525,48 @@ function createExplorationPanel({
   onCloseInspection
 }) {
   const section = document.createElement("section");
-  section.className = "explore-section rounded-lg border border-current/20 p-4 space-y-3";
+  section.className = [
+    "explore-section rounded-lg border border-current/20 p-4 space-y-3",
+    room.memoryAltered ? "is-memory-altered" : ""
+  ].filter(Boolean).join(" ");
   section.dataset.explorationPanel = "true";
+  section.dataset.roomMood = room.visualMood ?? "normal";
   section.setAttribute("aria-label", `Explore ${room.name}`);
 
   const topRow = document.createElement("div");
-  topRow.className = "flex items-center justify-between gap-2";
+  topRow.className = "flex flex-wrap items-center justify-between gap-2";
+
+  const titleGroup = document.createElement("div");
+  titleGroup.className = "flex flex-wrap items-center gap-2";
 
   const heading = document.createElement("h2");
   heading.className = "text-xs uppercase tracking-wider opacity-75 font-display";
   heading.textContent = `Explore · ${room.name}`;
+  titleGroup.append(heading);
+
+  if (room.memoryAltered) {
+    const envBadge = document.createElement("span");
+    envBadge.className = "explore-memory-tag text-[10px] uppercase tracking-wider px-2 py-0.5 rounded";
+    envBadge.dataset.environmentShifted = "true";
+    envBadge.textContent = "Environment shifted";
+    titleGroup.append(envBadge);
+  }
 
   const inspectedCount = room.objects.filter(obj => obj.inspected).length;
   const counter = document.createElement("span");
   counter.className = "text-xs opacity-65 tabular-nums";
   counter.textContent = `${inspectedCount} / ${room.objects.length} examined`;
 
-  topRow.append(heading, counter);
+  topRow.append(titleGroup, counter);
   section.append(topRow);
+
+  if (room.atmosphere) {
+    const atmo = document.createElement("p");
+    atmo.className = "explore-atmosphere font-story italic text-sm opacity-85 leading-relaxed";
+    atmo.dataset.roomAtmosphere = "true";
+    appendStoryText(atmo, room.atmosphere, memories);
+    section.append(atmo);
+  }
 
   const objectGrid = document.createElement("div");
   objectGrid.className = "grid grid-cols-1 sm:grid-cols-3 gap-2.5";
@@ -577,6 +601,11 @@ function createExplorationPanel({
       const badge = document.createElement("span");
       badge.className = "explore-clue-dot text-[10px] uppercase tracking-wider px-1.5 py-0.5 rounded shrink-0";
       badge.textContent = "Clue";
+      btn.append(badge);
+    } else if (obj.fragmentDiscovered) {
+      const badge = document.createElement("span");
+      badge.className = "explore-clue-dot text-[10px] uppercase tracking-wider px-1.5 py-0.5 rounded shrink-0";
+      badge.textContent = "Echo";
       btn.append(badge);
     } else if (obj.inspected) {
       const seen = document.createElement("span");
@@ -669,9 +698,187 @@ function createExplorationPanel({
       detail.append(clueBox);
     }
 
+    if (Array.isArray(inspectedDetail.crossLocationNotes) && inspectedDetail.crossLocationNotes.length > 0) {
+      for (const crossText of inspectedDetail.crossLocationNotes) {
+        const crossBox = document.createElement("div");
+        crossBox.className = "cross-location-box rounded border px-3 py-2 space-y-1";
+        crossBox.dataset.crossLocationNote = "true";
+
+        const crossLabel = document.createElement("div");
+        crossLabel.className = "text-[11px] uppercase tracking-wider";
+        crossLabel.style.color = "var(--accent)";
+        crossLabel.textContent = "Echo from another door";
+
+        const crossBody = document.createElement("p");
+        crossBody.className = "font-story italic text-sm opacity-90 leading-relaxed";
+        appendStoryText(crossBody, crossText, memories);
+
+        crossBox.append(crossLabel, crossBody);
+        detail.append(crossBox);
+      }
+    }
+
+    if (inspectedDetail.fragment) {
+      const frag = inspectedDetail.fragment;
+      const fragBox = document.createElement("div");
+      fragBox.className = "fragment-card rounded border px-3.5 py-2.5 space-y-1.5";
+      fragBox.dataset.memoryFragment = frag.id;
+
+      const fragTop = document.createElement("div");
+      fragTop.className = "flex flex-wrap items-center justify-between gap-2 text-xs";
+
+      const fragTitle = document.createElement("span");
+      fragTitle.className = "font-display tracking-wide uppercase";
+      fragTitle.style.color = "var(--accent)";
+      fragTitle.textContent = `${frag.icon} ${frag.title}`;
+
+      const fragStatus = document.createElement("span");
+      fragStatus.className = "text-[10px] uppercase tracking-wider opacity-75";
+      if (frag.memoryAltered) {
+        fragStatus.textContent = "Memory shifted";
+      } else if (frag.clarified) {
+        fragStatus.textContent = "Clarified";
+      } else if (frag.totalClues > 0) {
+        fragStatus.textContent = `Fragmented (${frag.foundClues}/${frag.totalClues} clues)`;
+      } else {
+        fragStatus.textContent = frag.sourceLabel;
+      }
+
+      fragTop.append(fragTitle, fragStatus);
+
+      const fragBody = document.createElement("p");
+      fragBody.className = "font-story text-base leading-relaxed opacity-95";
+      appendStoryText(fragBody, frag.text, memories);
+
+      fragBox.append(fragTop, fragBody);
+      detail.append(fragBox);
+    }
+
     section.append(detail);
   }
 
+  return section;
+}
+
+function createDialoguePanel({
+  dialogue,
+  memories,
+  onChooseTopic
+}) {
+  const section = document.createElement("section");
+  section.className = "dialogue-section rounded-lg border p-4 space-y-3";
+  section.dataset.dialoguePanel = dialogue.id;
+  section.setAttribute("aria-label", `Conversation with ${dialogue.speakerName}`);
+
+  const header = document.createElement("div");
+  header.className = "flex flex-wrap items-center justify-between gap-2";
+
+  const speakerWrap = document.createElement("div");
+  speakerWrap.className = "flex flex-wrap items-center gap-2";
+
+  const heading = document.createElement("h2");
+  heading.className = "text-xs uppercase tracking-wider font-display";
+  heading.style.color = "var(--accent)";
+  heading.textContent = `${dialogue.icon} ${dialogue.speakerName}`;
+  speakerWrap.append(heading);
+
+  const role = document.createElement("span");
+  role.className = "text-xs opacity-65";
+  role.textContent = `· ${dialogue.role}`;
+  speakerWrap.append(role);
+
+  const statusWrap = document.createElement("div");
+  statusWrap.className = "flex flex-wrap items-center gap-1.5";
+
+  const trustBadge = document.createElement("span");
+  trustBadge.className = "dialogue-trust-badge text-[10px] uppercase tracking-wider px-2 py-0.5 rounded";
+  trustBadge.dataset.characterTrust = `${dialogue.characterId}:${dialogue.trust}`;
+  trustBadge.textContent = dialogue.trustLabel;
+  statusWrap.append(trustBadge);
+
+  if (dialogue.crossLocationTriggered) {
+    const crossTag = document.createElement("span");
+    crossTag.className = "journal-relevant-tag text-[10px] uppercase tracking-wider px-2 py-0.5 rounded";
+    crossTag.textContent = "Remembers your choices";
+    statusWrap.append(crossTag);
+  } else if (dialogue.memoryAltered) {
+    const shiftTag = document.createElement("span");
+    shiftTag.className = "explore-memory-tag text-[10px] uppercase tracking-wider px-2 py-0.5 rounded";
+    shiftTag.textContent = "Memory shifted";
+    statusWrap.append(shiftTag);
+  }
+
+  header.append(speakerWrap, statusWrap);
+  section.append(header);
+
+  const greetingEl = document.createElement("p");
+  greetingEl.className = "font-story text-base leading-relaxed";
+  greetingEl.dataset.dialogueGreeting = "true";
+  appendStoryText(greetingEl, dialogue.greeting, memories);
+  section.append(greetingEl);
+
+  if (dialogue.activeReply) {
+    const replyBox = document.createElement("div");
+    replyBox.className = "dialogue-reply-box rounded-lg border p-3.5 space-y-2";
+    replyBox.dataset.dialogueReply = dialogue.activeReply.topicId;
+    replyBox.setAttribute("aria-live", "polite");
+
+    const replyText = document.createElement("p");
+    replyText.className = "font-story text-base leading-relaxed";
+    appendStoryText(replyText, dialogue.activeReply.reply, memories);
+    replyBox.append(replyText);
+
+    if (dialogue.activeReply.insight) {
+      const insight = document.createElement("p");
+      insight.className = "text-xs italic opacity-80 border-l-2 pl-3";
+      insight.style.borderColor = "var(--accent)";
+      appendStoryText(insight, dialogue.activeReply.insight, memories);
+      replyBox.append(insight);
+    }
+
+    section.append(replyBox);
+  }
+
+  const topicList = document.createElement("div");
+  topicList.className = "flex flex-col gap-2 pt-1";
+
+  for (const topic of dialogue.topics) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.dataset.dialogueTopic = topic.id;
+    btn.disabled = !topic.unlocked;
+    btn.className = [
+      "dialogue-topic-btn text-left px-3.5 py-2.5 rounded-lg border text-sm transition flex items-center justify-between gap-2",
+      topic.asked ? "is-asked" : "",
+      !topic.unlocked ? "opacity-45 cursor-not-allowed" : ""
+    ].filter(Boolean).join(" ");
+
+    const label = document.createElement("span");
+    label.textContent = topic.label;
+    btn.append(label);
+
+    const badge = document.createElement("span");
+    badge.className = "text-[10px] uppercase tracking-wider shrink-0 opacity-70";
+    if (!topic.unlocked) {
+      badge.textContent = "Clue needed";
+    } else if (topic.asked) {
+      badge.textContent = "Asked";
+    } else if (topic.requiresClueId) {
+      badge.style.color = "var(--accent)";
+      badge.textContent = "Clue unlocked";
+    }
+    if (badge.textContent) {
+      btn.append(badge);
+    }
+
+    if (topic.unlocked && onChooseTopic) {
+      btn.addEventListener("click", () => onChooseTopic(topic.id));
+    }
+
+    topicList.append(btn);
+  }
+
+  section.append(topicList);
   return section;
 }
 
@@ -855,6 +1062,8 @@ export function renderScene(
     inspectedDetail = null,
     onInspectObject = null,
     onCloseInspection = null,
+    dialogue = null,
+    onChooseDialogueTopic = null,
     puzzle = null,
     onAttemptPuzzle = null,
     onMakeDecision = null,
@@ -920,6 +1129,16 @@ export function renderScene(
         memories: state.memories,
         onInspectObject,
         onCloseInspection
+      })
+    );
+  }
+
+  if (dialogue) {
+    card.append(
+      createDialoguePanel({
+        dialogue,
+        memories: state.memories,
+        onChooseTopic: onChooseDialogueTopic
       })
     );
   }
@@ -1169,20 +1388,129 @@ export function renderNote(container, setting, state, previousNote, onSubmit) {
   editor.textarea.focus();
 }
 
-export function renderFinal(container, state, onChooseEnding, { reflections = [] } = {}) {
+export function renderFinal(
+  container,
+  state,
+  onChooseEnding,
+  { reflections = [], reconstruction = null, onInspectReconstructionNode = null } = {}
+) {
   container.replaceChildren();
   const { main, card } = createLayout();
   main.classList.add("scene-enter-fade");
 
   const header = document.createElement("header");
-  header.className = "text-sm uppercase tracking-wider opacity-75";
-  header.textContent = "The Final Door";
+  header.className = "flex items-center justify-between gap-2 text-sm uppercase tracking-wider opacity-75";
+
+  const titleSpan = document.createElement("span");
+  titleSpan.className = "font-display tracking-widest";
+  titleSpan.textContent = reconstruction?.title ?? "The Final Door";
+  header.append(titleSpan);
+
+  if (reconstruction) {
+    const progress = document.createElement("span");
+    progress.className = "text-xs tabular-nums";
+    progress.dataset.reconProgress = `${reconstruction.visitedCount}/${reconstruction.totalCount}`;
+    progress.textContent = `${reconstruction.visitedCount} / ${reconstruction.totalCount} revisited`;
+    header.append(progress);
+  }
   card.append(header);
 
   const keeperLine = document.createElement("p");
   keeperLine.className = "font-story text-xl leading-relaxed";
   appendStoryText(keeperLine, FINAL.keeper, state.memories);
   card.append(keeperLine);
+
+  if (reconstruction) {
+    const reconSection = document.createElement("section");
+    reconSection.className = "recon-section rounded-lg border p-4 space-y-3";
+    reconSection.dataset.reconstructionRoom = "true";
+    reconSection.setAttribute("aria-label", "Final memory reconstruction");
+
+    const intro = document.createElement("p");
+    intro.className = "font-story italic text-base opacity-85 leading-relaxed";
+    intro.textContent = reconstruction.intro;
+    reconSection.append(intro);
+
+    const grid = document.createElement("div");
+    grid.className = "grid grid-cols-1 sm:grid-cols-2 gap-2.5";
+
+    for (const node of reconstruction.nodes) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.dataset.reconNode = node.id;
+      btn.setAttribute("aria-pressed", String(node.active));
+      btn.className = [
+        "recon-node-btn text-left px-3.5 py-3 rounded-lg border transition space-y-1",
+        node.active ? "is-active" : "",
+        node.visited ? "is-visited" : ""
+      ].filter(Boolean).join(" ");
+
+      const top = document.createElement("div");
+      top.className = "flex items-center justify-between gap-2";
+
+      const label = document.createElement("span");
+      label.className = "font-display text-xs uppercase tracking-wider";
+      label.textContent = `${node.icon} ${node.title}`;
+
+      const badge = document.createElement("span");
+      badge.className = "text-[10px] uppercase tracking-wider opacity-70";
+      badge.textContent = node.visited ? "Revisited" : "Examine";
+
+      top.append(label, badge);
+
+      const sub = document.createElement("div");
+      sub.className = "text-xs opacity-65";
+      sub.textContent = node.subtitle;
+
+      btn.append(top, sub);
+      if (onInspectReconstructionNode) {
+        btn.addEventListener("click", () => onInspectReconstructionNode(node.id));
+      }
+      grid.append(btn);
+    }
+
+    reconSection.append(grid);
+
+    const activeNode = reconstruction.nodes.find(n => n.active) ?? null;
+    if (activeNode) {
+      const detail = document.createElement("article");
+      detail.className = "recon-detail-card rounded-lg border p-4 space-y-2.5";
+      detail.dataset.reconDetail = activeNode.id;
+      detail.setAttribute("aria-live", "polite");
+
+      const detailHeader = document.createElement("div");
+      detailHeader.className = "flex flex-wrap items-center justify-between gap-2 text-xs";
+
+      const heading = document.createElement("h3");
+      heading.className = "font-display uppercase tracking-wider";
+      heading.style.color = "var(--accent)";
+      heading.textContent = `${activeNode.icon} ${activeNode.title} · ${activeNode.subtitle}`;
+
+      const meta = document.createElement("span");
+      meta.className = "opacity-75";
+      meta.textContent = activeNode.characterName
+        ? `${activeNode.characterName} (${activeNode.characterTrustLabel})`
+        : "";
+
+      detailHeader.append(heading, meta);
+      detail.append(detailHeader);
+
+      const body = document.createElement("p");
+      body.className = "font-story text-lg leading-relaxed";
+      appendStoryText(body, activeNode.text, state.memories);
+      detail.append(body);
+
+      const thread = document.createElement("p");
+      thread.className = "font-story italic text-sm opacity-85 border-l-2 pl-3";
+      thread.style.borderColor = "var(--accent)";
+      appendStoryText(thread, activeNode.connectionLine, state.memories);
+      detail.append(thread);
+
+      reconSection.append(detail);
+    }
+
+    card.append(reconSection);
+  }
 
   if (Array.isArray(reflections) && reflections.length > 0) {
     const reflectionList = document.createElement("div");
@@ -1199,7 +1527,10 @@ export function renderFinal(container, state, onChooseEnding, { reflections = []
   }
 
   const choices = document.createElement("div");
-  choices.className = "flex flex-col sm:flex-row gap-3 pt-2";
+  choices.className = "flex flex-col gap-3 pt-2";
+
+  const baseRow = document.createElement("div");
+  baseRow.className = "flex flex-col sm:flex-row gap-3";
 
   FINAL.choices.forEach((choice, index) => {
     const button = document.createElement("button");
@@ -1210,14 +1541,27 @@ export function renderFinal(container, state, onChooseEnding, { reflections = []
     button.className = "flex-1 px-6 py-4 rounded-lg border border-current/40 hover:border-current/80 transition font-medium text-center";
     button.textContent = `${index + 1}. ${choice.label}`;
     button.addEventListener("click", () => onChooseEnding(choice.id));
-    choices.append(button);
+    baseRow.append(button);
   });
+  choices.append(baseRow);
+
+  if (reconstruction?.canUnlockAwakening && reconstruction.secretChoice) {
+    const secretBtn = document.createElement("button");
+    secretBtn.type = "button";
+    secretBtn.dataset.finalChoice = reconstruction.secretChoice.id;
+    secretBtn.dataset.choiceIndex = "3";
+    secretBtn.setAttribute("aria-keyshortcuts", "3");
+    secretBtn.className = "recon-secret-choice w-full px-6 py-4 rounded-lg border transition font-medium text-center";
+    secretBtn.textContent = `3. ${reconstruction.secretChoice.label}`;
+    secretBtn.addEventListener("click", () => onChooseEnding(reconstruction.secretChoice.id));
+    choices.append(secretBtn);
+  }
 
   card.append(choices);
   container.append(main);
 }
 
-export function renderEnding(container, state, onPlayAgain, { consequences = [] } = {}) {
+export function renderEnding(container, state, onPlayAgain, { consequences = [], endingDetails = null } = {}) {
   container.replaceChildren();
   const { main, card } = createLayout();
 
@@ -1226,7 +1570,7 @@ export function renderEnding(container, state, onPlayAgain, { consequences = [] 
   const header = document.createElement("header");
   header.className = "text-sm uppercase tracking-wider opacity-75";
   header.dataset.endingPart = "header";
-  header.textContent = "Ending";
+  header.textContent = state.ending === "awakening" ? "Secret Ending" : "Ending";
   card.append(header);
 
   const title = document.createElement("h1");
@@ -1263,6 +1607,20 @@ export function renderEnding(container, state, onPlayAgain, { consequences = [] 
     body.dataset.endingPart = "body";
     appendStoryText(body, endingData.text, state.memories);
     card.append(body);
+  }
+
+  const variations = endingDetails?.variationLines ?? [];
+  if (variations.length > 0) {
+    const varWrap = document.createElement("div");
+    varWrap.className = "space-y-2";
+    varWrap.dataset.endingVariations = "true";
+    for (const line of variations) {
+      const p = document.createElement("p");
+      p.className = "font-story italic text-base opacity-90 leading-relaxed";
+      appendStoryText(p, line, state.memories);
+      varWrap.append(p);
+    }
+    card.append(varWrap);
   }
 
   if (Array.isArray(consequences) && consequences.length > 0) {
@@ -1326,6 +1684,26 @@ export function renderUtilityBar(
   bar.setAttribute("role", "region");
   bar.setAttribute("aria-label", "Game preferences and controls");
   bar.className = "pt-2 flex flex-wrap items-center justify-end gap-2 text-xs";
+
+  // Compact optional audio toggle for non-hub screens (hub has its own header audio controls).
+  if (!container.querySelector("[data-sound-toggle]")) {
+    const soundBtn = document.createElement("button");
+    soundBtn.type = "button";
+    soundBtn.dataset.soundToggle = "true";
+    soundBtn.className = "px-3 py-1.5 rounded-sm border border-current/25 hover:border-current/70 opacity-80 hover:opacity-100 transition";
+    const syncSoundLabel = () => {
+      const enabled = isDoorAudioEnabled();
+      soundBtn.setAttribute("aria-pressed", String(enabled));
+      soundBtn.textContent = enabled ? "🔊 Sound: On" : "🔇 Sound: Off";
+    };
+    syncSoundLabel();
+    soundBtn.addEventListener("click", () => {
+      unlockDoorAudio();
+      setDoorAudioEnabled(!isDoorAudioEnabled());
+      syncSoundLabel();
+    });
+    bar.append(soundBtn);
+  }
 
   if (onOpenJournal) {
     const journalBtn = document.createElement("button");
@@ -1444,10 +1822,12 @@ export function renderJournalModal(
 
   const solvedPuzzlesCount = (journalData.puzzles ?? []).filter(p => p.solved).length;
   const totalPuzzlesCount = (journalData.puzzles ?? []).length;
+  const fragmentCount = (journalData.fragments ?? []).length;
+  const totalFragmentsCount = journalData.totalFragments ?? 0;
 
   const subtitle = document.createElement("p");
   subtitle.className = "text-xs opacity-70";
-  subtitle.textContent = `${journalData.clues.length} / ${journalData.totalClues} clues · ${solvedPuzzlesCount} / ${totalPuzzlesCount} puzzles · ${journalData.notes.length} notes`;
+  subtitle.textContent = `${journalData.clues.length} / ${journalData.totalClues} clues · ${fragmentCount} / ${totalFragmentsCount} echoes · ${solvedPuzzlesCount} / ${totalPuzzlesCount} puzzles · ${journalData.notes.length} notes`;
 
   titleGroup.append(title, subtitle);
 
@@ -1466,6 +1846,8 @@ export function renderJournalModal(
 
   const tabs = [
     { id: "clues", label: `Clues (${journalData.clues.length})` },
+    { id: "fragments", label: `Echoes (${fragmentCount})` },
+    { id: "people", label: "People" },
     { id: "puzzles", label: `Puzzles (${solvedPuzzlesCount}/${totalPuzzlesCount})` },
     { id: "notes", label: `Notes (${journalData.notes.length})` },
     { id: "mysteries", label: `Mysteries (${journalData.unresolvedMysteries.length})` }
@@ -1555,6 +1937,93 @@ export function renderJournalModal(
         item.append(meta, heading, summary);
         body.append(item);
       }
+    }
+  } else if (activeTab === "fragments") {
+    const frags = journalData.fragments ?? [];
+    if (frags.length === 0) {
+      const empty = document.createElement("p");
+      empty.className = "font-story italic text-base opacity-70";
+      empty.textContent = "No memory fragments discovered yet. Examine personal objects and recordings inside the four doors.";
+      body.append(empty);
+    } else {
+      for (const frag of frags) {
+        const card = document.createElement("article");
+        card.className = "fragment-card rounded-lg border p-3.5 space-y-1.5";
+        card.dataset.journalFragment = frag.id;
+
+        const top = document.createElement("div");
+        top.className = "flex flex-wrap items-center justify-between gap-2 text-xs opacity-75";
+
+        const source = document.createElement("span");
+        source.textContent = `${frag.settingIcon} ${frag.settingTitle} · ${frag.sourceLabel}`;
+
+        const status = document.createElement("span");
+        status.className = "uppercase tracking-wider text-[10px]";
+        if (frag.memoryAltered) {
+          status.textContent = "Memory shifted";
+        } else if (frag.clarified) {
+          status.style.color = "var(--accent)";
+          status.textContent = "Clarified";
+        } else {
+          status.textContent = `Fragmented (${frag.foundClues}/${frag.totalClues} clues)`;
+        }
+
+        top.append(source, status);
+
+        const heading = document.createElement("h3");
+        heading.className = "font-display text-sm tracking-wide";
+        heading.style.color = "var(--accent)";
+        heading.textContent = `${frag.icon} ${frag.title}`;
+
+        const text = document.createElement("p");
+        text.className = "font-story text-base leading-relaxed";
+        appendStoryText(text, frag.text, state.memories);
+
+        card.append(top, heading, text);
+        body.append(card);
+      }
+    }
+  } else if (activeTab === "people") {
+    const people = journalData.characters ?? [];
+    for (const person of people) {
+      const card = document.createElement("article");
+      card.className = "rounded-lg border border-current/20 p-3.5 space-y-2";
+      card.dataset.journalCharacter = person.id;
+
+      const top = document.createElement("div");
+      top.className = "flex flex-wrap items-center justify-between gap-2";
+
+      const nameEl = document.createElement("h3");
+      nameEl.className = "font-display text-sm tracking-wide";
+      nameEl.style.color = "var(--accent)";
+      nameEl.textContent = `${person.icon} ${person.name} · ${person.role}`;
+
+      const tier = document.createElement("span");
+      tier.className = "dialogue-trust-badge text-[10px] uppercase tracking-wider px-2 py-0.5 rounded";
+      tier.textContent = person.met ? person.tierLabel : "Unmet";
+
+      top.append(nameEl, tier);
+      card.append(top);
+
+      const summary = document.createElement("p");
+      summary.className = "font-story text-base leading-relaxed opacity-90";
+      summary.textContent = person.met ? person.tierSummary : "You have not yet spoken with them.";
+      card.append(summary);
+
+      if (person.insights.length > 0) {
+        const list = document.createElement("ul");
+        list.className = "space-y-1 pt-1";
+        for (const insight of person.insights) {
+          const li = document.createElement("li");
+          li.className = "font-story italic text-sm opacity-85 border-l-2 pl-3";
+          li.style.borderColor = "var(--accent)";
+          appendStoryText(li, insight, state.memories);
+          list.append(li);
+        }
+        card.append(list);
+      }
+
+      body.append(card);
     }
   } else if (activeTab === "puzzles") {
     const puzzleEntries = journalData.puzzles ?? [];

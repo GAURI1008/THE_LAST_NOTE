@@ -168,7 +168,7 @@ export function applyEndingPayoff({ ending, memories, settings, app }) {
   const startSat = computeSaturation(memories);
   const reducedMotion = isReducedMotionEnabled();
 
-  if (ending === "keep" || ending === "secret") {
+  if (ending === "keep" || ending === "secret" || ending === "awakening") {
     runKeepOrSecretPayoff({ startSat, app, reducedMotion });
   } else if (ending === "letgo") {
     runLetGoPayoff({ startSat, app, reducedMotion });
