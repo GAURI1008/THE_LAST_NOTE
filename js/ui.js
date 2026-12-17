@@ -675,6 +675,172 @@ function createExplorationPanel({
   return section;
 }
 
+function createPuzzlePanel({
+  puzzle,
+  memories,
+  onAttemptPuzzle,
+  onMakeDecision,
+  onOpenJournal
+}) {
+  const section = document.createElement("section");
+  section.className = [
+    "puzzle-section rounded-lg border p-4 space-y-3",
+    puzzle.solved ? "is-solved" : ""
+  ].filter(Boolean).join(" ");
+  section.dataset.puzzlePanel = puzzle.id;
+  section.setAttribute("aria-label", `Environmental puzzle: ${puzzle.title}`);
+
+  const topRow = document.createElement("div");
+  topRow.className = "flex flex-wrap items-center justify-between gap-2";
+
+  const titleWrap = document.createElement("div");
+  titleWrap.className = "flex flex-wrap items-center gap-2";
+
+  const heading = document.createElement("h2");
+  heading.className = "text-xs uppercase tracking-wider font-display";
+  heading.style.color = "var(--accent)";
+  heading.textContent = `${puzzle.icon} ${puzzle.title}`;
+  titleWrap.append(heading);
+
+  if (puzzle.memoryAltered) {
+    const shiftTag = document.createElement("span");
+    shiftTag.className = "explore-memory-tag text-[10px] uppercase tracking-wider px-2 py-0.5 rounded";
+    shiftTag.textContent = "Memory shifted";
+    titleWrap.append(shiftTag);
+  }
+
+  const statusWrap = document.createElement("div");
+  statusWrap.className = "flex items-center gap-2 text-xs";
+
+  const statusBadge = document.createElement("span");
+  statusBadge.className = puzzle.solved
+    ? "puzzle-status-badge is-solved text-[10px] uppercase tracking-wider px-2 py-0.5 rounded"
+    : "puzzle-status-badge text-[10px] uppercase tracking-wider px-2 py-0.5 rounded opacity-75";
+  if (puzzle.solved && puzzle.decision && !puzzle.decision.chosenId) {
+    statusBadge.textContent = "Decision awaits";
+  } else if (puzzle.solved) {
+    statusBadge.textContent = "Solved";
+  } else {
+    statusBadge.textContent = `${puzzle.discoveredRelatedCount} / ${puzzle.totalRelatedCount} clues`;
+  }
+  statusWrap.append(statusBadge);
+
+  if (onOpenJournal && puzzle.discoveredRelatedCount > 0 && !puzzle.solved) {
+    const journalLink = document.createElement("button");
+    journalLink.type = "button";
+    journalLink.dataset.puzzleOpenJournal = "true";
+    journalLink.className = "text-[11px] underline underline-offset-2 opacity-75 hover:opacity-100 transition";
+    journalLink.textContent = "Check Journal";
+    journalLink.addEventListener("click", () => onOpenJournal("clues"));
+    statusWrap.append(journalLink);
+  }
+
+  topRow.append(titleWrap, statusWrap);
+  section.append(topRow);
+
+  const promptEl = document.createElement("p");
+  promptEl.className = "font-story text-base leading-relaxed";
+  appendStoryText(promptEl, puzzle.prompt, memories);
+  section.append(promptEl);
+
+  if (puzzle.memoryInsight?.unlocked && puzzle.memoryInsight.text) {
+    const insight = document.createElement("p");
+    insight.className = "puzzle-memory-insight font-story italic text-sm opacity-90 border-l-2 pl-3";
+    insight.dataset.puzzleMemoryInsight = puzzle.memoryInsight.cardId;
+    insight.style.borderColor = "var(--accent)";
+    appendStoryText(insight, puzzle.memoryInsight.text, memories);
+    section.append(insight);
+  }
+
+  if (!puzzle.solved) {
+    const attemptList = document.createElement("div");
+    attemptList.className = "flex flex-col gap-2 pt-1";
+
+    for (const attempt of puzzle.attempts) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.dataset.puzzleAttempt = attempt.id;
+      btn.className = "puzzle-attempt-btn text-left px-3.5 py-2.5 rounded-lg border text-sm transition";
+      btn.textContent = attempt.label;
+      if (onAttemptPuzzle) {
+        btn.addEventListener("click", () => onAttemptPuzzle(attempt.id));
+      }
+      attemptList.append(btn);
+    }
+
+    section.append(attemptList);
+  }
+
+  if (puzzle.feedback) {
+    const feedback = document.createElement("p");
+    feedback.setAttribute("role", "status");
+    feedback.setAttribute("aria-live", "polite");
+    feedback.dataset.puzzleFeedback = puzzle.feedback.status;
+    feedback.className = [
+      "puzzle-feedback text-sm font-story leading-relaxed px-3.5 py-2.5 rounded-lg border",
+      puzzle.feedback.status === "wrong" ? "is-wrong" : "is-solved"
+    ].join(" ");
+    appendStoryText(feedback, puzzle.feedback.message, memories);
+    section.append(feedback);
+  }
+
+  if (puzzle.solved && puzzle.decision) {
+    const decisionBox = document.createElement("div");
+    decisionBox.className = "puzzle-decision-box rounded-lg border p-3.5 space-y-2.5";
+    decisionBox.dataset.puzzleDecisionBox = puzzle.decision.key;
+
+    if (!puzzle.decision.chosenId) {
+      const decHeading = document.createElement("h3");
+      decHeading.className = "text-xs uppercase tracking-wider font-display opacity-80";
+      decHeading.textContent = "A Choice That Remains";
+      decisionBox.append(decHeading);
+
+      const decPrompt = document.createElement("p");
+      decPrompt.className = "font-story text-base leading-relaxed";
+      appendStoryText(decPrompt, puzzle.decision.prompt, memories);
+      decisionBox.append(decPrompt);
+
+      const optList = document.createElement("div");
+      optList.className = "flex flex-col gap-2 pt-1";
+      for (const opt of puzzle.decision.options) {
+        const optBtn = document.createElement("button");
+        optBtn.type = "button";
+        optBtn.dataset.puzzleDecision = opt.id;
+        optBtn.className = "puzzle-decision-btn text-left px-3.5 py-2.5 rounded-lg border text-sm transition";
+        optBtn.textContent = opt.label;
+        if (onMakeDecision) {
+          optBtn.addEventListener("click", () => onMakeDecision(opt.id));
+        }
+        optList.append(optBtn);
+      }
+      decisionBox.append(optList);
+    } else if (puzzle.decision.chosenOption) {
+      const decHeading = document.createElement("h3");
+      decHeading.className = "text-xs uppercase tracking-wider font-display";
+      decHeading.style.color = "var(--accent)";
+      decHeading.textContent = `Choice recorded · ${puzzle.decision.chosenOption.label}`;
+      decisionBox.append(decHeading);
+
+      const decSummary = document.createElement("p");
+      decSummary.className = "font-story text-base leading-relaxed";
+      decSummary.dataset.puzzleDecided = puzzle.decision.chosenId;
+      appendStoryText(decSummary, puzzle.decision.chosenOption.summary, memories);
+      decisionBox.append(decSummary);
+
+      if (puzzle.decision.chosenOption.consequenceNote) {
+        const note = document.createElement("p");
+        note.className = "text-xs italic opacity-75";
+        appendStoryText(note, puzzle.decision.chosenOption.consequenceNote, memories);
+        decisionBox.append(note);
+      }
+    }
+
+    section.append(decisionBox);
+  }
+
+  return section;
+}
+
 export function renderScene(
   container,
   setting,
@@ -688,7 +854,12 @@ export function renderScene(
     room = null,
     inspectedDetail = null,
     onInspectObject = null,
-    onCloseInspection = null
+    onCloseInspection = null,
+    puzzle = null,
+    onAttemptPuzzle = null,
+    onMakeDecision = null,
+    onOpenJournal = null,
+    consequenceNotes = []
   } = {}
 ) {
   container.replaceChildren();
@@ -730,6 +901,17 @@ export function renderScene(
   appendStoryText(gateText, gate.text, state.memories);
   card.append(gateText);
 
+  if (Array.isArray(consequenceNotes) && consequenceNotes.length > 0) {
+    for (const noteText of consequenceNotes) {
+      const consequenceNote = document.createElement("p");
+      consequenceNote.className = "consequence-note font-story italic text-base leading-relaxed border-l-2 pl-4 py-1";
+      consequenceNote.dataset.consequenceNote = "true";
+      consequenceNote.style.borderColor = "var(--accent)";
+      appendStoryText(consequenceNote, noteText, state.memories);
+      card.append(consequenceNote);
+    }
+  }
+
   if (room) {
     card.append(
       createExplorationPanel({
@@ -738,6 +920,18 @@ export function renderScene(
         memories: state.memories,
         onInspectObject,
         onCloseInspection
+      })
+    );
+  }
+
+  if (puzzle) {
+    card.append(
+      createPuzzlePanel({
+        puzzle,
+        memories: state.memories,
+        onAttemptPuzzle,
+        onMakeDecision,
+        onOpenJournal
       })
     );
   }
@@ -782,12 +976,12 @@ export function renderScene(
     left.append(keyHint, label);
     button.append(left);
 
-    if (choice.kind === "clue") {
+    if (choice.kind === "clue" || choice.kind === "consequence") {
       const badge = document.createElement("span");
       badge.className = "text-xs uppercase tracking-wider px-2 py-0.5 rounded shrink-0";
       badge.style.backgroundColor = "color-mix(in srgb, var(--accent) 20%, transparent)";
       badge.style.color = "var(--accent)";
-      badge.textContent = "Clue";
+      badge.textContent = choice.kind === "consequence" ? (choice.badge ?? "Choice") : "Clue";
       button.append(badge);
       button.addEventListener("click", () => onChoose(choice.id));
       choiceList.append(button);
@@ -975,7 +1169,7 @@ export function renderNote(container, setting, state, previousNote, onSubmit) {
   editor.textarea.focus();
 }
 
-export function renderFinal(container, state, onChooseEnding) {
+export function renderFinal(container, state, onChooseEnding, { reflections = [] } = {}) {
   container.replaceChildren();
   const { main, card } = createLayout();
   main.classList.add("scene-enter-fade");
@@ -989,6 +1183,20 @@ export function renderFinal(container, state, onChooseEnding) {
   keeperLine.className = "font-story text-xl leading-relaxed";
   appendStoryText(keeperLine, FINAL.keeper, state.memories);
   card.append(keeperLine);
+
+  if (Array.isArray(reflections) && reflections.length > 0) {
+    const reflectionList = document.createElement("div");
+    reflectionList.className = "space-y-2 border-l-2 pl-4";
+    reflectionList.dataset.finalReflections = "true";
+    reflectionList.style.borderColor = "var(--accent)";
+    for (const reflection of reflections) {
+      const line = document.createElement("p");
+      line.className = "font-story italic text-base opacity-85 leading-relaxed";
+      appendStoryText(line, reflection.text, state.memories);
+      reflectionList.append(line);
+    }
+    card.append(reflectionList);
+  }
 
   const choices = document.createElement("div");
   choices.className = "flex flex-col sm:flex-row gap-3 pt-2";
@@ -1009,7 +1217,7 @@ export function renderFinal(container, state, onChooseEnding) {
   container.append(main);
 }
 
-export function renderEnding(container, state, onPlayAgain) {
+export function renderEnding(container, state, onPlayAgain, { consequences = [] } = {}) {
   container.replaceChildren();
   const { main, card } = createLayout();
 
@@ -1055,6 +1263,27 @@ export function renderEnding(container, state, onPlayAgain) {
     body.dataset.endingPart = "body";
     appendStoryText(body, endingData.text, state.memories);
     card.append(body);
+  }
+
+  if (Array.isArray(consequences) && consequences.length > 0) {
+    const echoSection = document.createElement("section");
+    echoSection.className = "pt-3 border-t border-current/15 space-y-2.5";
+    echoSection.dataset.endingConsequences = "true";
+    echoSection.setAttribute("aria-label", "Echoes of your choices");
+
+    const echoHeading = document.createElement("h2");
+    echoHeading.className = "text-xs uppercase tracking-wider opacity-65 font-display";
+    echoHeading.textContent = "Echoes of Your Choices";
+    echoSection.append(echoHeading);
+
+    for (const echo of consequences) {
+      const p = document.createElement("p");
+      p.className = "font-story italic text-base opacity-85 leading-relaxed border-l-2 pl-3.5";
+      p.style.borderColor = "var(--accent)";
+      appendStoryText(p, echo.text, state.memories);
+      echoSection.append(p);
+    }
+    card.append(echoSection);
   }
 
   const playAgainBtn = document.createElement("button");
@@ -1213,9 +1442,12 @@ export function renderJournalModal(
   title.className = "font-display text-lg tracking-widest uppercase";
   title.textContent = "Investigation Journal";
 
+  const solvedPuzzlesCount = (journalData.puzzles ?? []).filter(p => p.solved).length;
+  const totalPuzzlesCount = (journalData.puzzles ?? []).length;
+
   const subtitle = document.createElement("p");
   subtitle.className = "text-xs opacity-70";
-  subtitle.textContent = `${journalData.clues.length} / ${journalData.totalClues} clues · ${journalData.notes.length} notes · ${journalData.unresolvedMysteries.length} unresolved`;
+  subtitle.textContent = `${journalData.clues.length} / ${journalData.totalClues} clues · ${solvedPuzzlesCount} / ${totalPuzzlesCount} puzzles · ${journalData.notes.length} notes`;
 
   titleGroup.append(title, subtitle);
 
@@ -1234,6 +1466,7 @@ export function renderJournalModal(
 
   const tabs = [
     { id: "clues", label: `Clues (${journalData.clues.length})` },
+    { id: "puzzles", label: `Puzzles (${solvedPuzzlesCount}/${totalPuzzlesCount})` },
     { id: "notes", label: `Notes (${journalData.notes.length})` },
     { id: "mysteries", label: `Mysteries (${journalData.unresolvedMysteries.length})` }
   ];
@@ -1288,11 +1521,26 @@ export function renderJournalModal(
         source.textContent = `${clue.settingIcon} ${clue.settingTitle} · ${clue.objectName}`;
         meta.append(source);
 
+        const tags = document.createElement("span");
+        tags.className = "flex flex-wrap items-center gap-1.5";
+
+        if (clue.relevantToActivePuzzle) {
+          const relTag = document.createElement("span");
+          relTag.className = "journal-relevant-tag text-[10px] uppercase tracking-wider px-2 py-0.5 rounded";
+          relTag.dataset.relevantToPuzzle = "true";
+          relTag.textContent = "Relevant to puzzle";
+          tags.append(relTag);
+        }
+
         if (clue.memoryAltered) {
           const tag = document.createElement("span");
           tag.className = "explore-memory-tag text-[10px] uppercase tracking-wider px-2 py-0.5 rounded";
           tag.textContent = "Memory shifted";
-          meta.append(tag);
+          tags.append(tag);
+        }
+
+        if (tags.childNodes.length > 0) {
+          meta.append(tags);
         }
 
         const heading = document.createElement("h3");
@@ -1306,6 +1554,71 @@ export function renderJournalModal(
 
         item.append(meta, heading, summary);
         body.append(item);
+      }
+    }
+  } else if (activeTab === "puzzles") {
+    const puzzleEntries = journalData.puzzles ?? [];
+    if (puzzleEntries.length === 0) {
+      const empty = document.createElement("p");
+      empty.className = "font-story italic text-base opacity-70";
+      empty.textContent = "No environmental puzzles recorded yet.";
+      body.append(empty);
+    } else {
+      for (const puzzle of puzzleEntries) {
+        const card = document.createElement("article");
+        card.className = "rounded-lg border p-3.5 space-y-1.5";
+        card.style.borderColor = puzzle.solved
+          ? "color-mix(in srgb, var(--accent) 45%, transparent)"
+          : "color-mix(in srgb, var(--text) 20%, transparent)";
+        card.dataset.journalPuzzle = puzzle.id;
+
+        const top = document.createElement("div");
+        top.className = "flex items-center justify-between gap-2 text-xs";
+
+        const loc = document.createElement("span");
+        loc.className = "opacity-75";
+        loc.textContent = `${puzzle.settingIcon} ${puzzle.settingTitle}`;
+
+        const status = document.createElement("span");
+        if (puzzle.solved) {
+          status.style.color = "var(--accent)";
+          status.textContent = puzzle.decisionLabel ? "Solved & Decided" : "Solved";
+        } else {
+          status.className = "opacity-70 tabular-nums";
+          status.textContent = `${puzzle.foundRelatedClues} / ${puzzle.totalRelatedClues} clues`;
+        }
+
+        top.append(loc, status);
+
+        const titleEl = document.createElement("h3");
+        titleEl.className = "font-display text-sm tracking-wide";
+        titleEl.textContent = `${puzzle.icon} ${puzzle.title}`;
+
+        card.append(top, titleEl);
+
+        if (puzzle.solved) {
+          const solvedText = document.createElement("p");
+          solvedText.className = "font-story text-base leading-relaxed";
+          appendStoryText(solvedText, puzzle.solvedSummary, state.memories);
+          card.append(solvedText);
+
+          if (puzzle.decisionSummary) {
+            const decBox = document.createElement("p");
+            decBox.className = "font-story italic text-sm opacity-90 border-l-2 pl-3";
+            decBox.style.borderColor = "var(--accent)";
+            appendStoryText(decBox, puzzle.decisionSummary, state.memories);
+            card.append(decBox);
+          }
+        } else {
+          const hint = document.createElement("p");
+          hint.className = "font-story italic text-sm opacity-75";
+          hint.textContent = puzzle.foundRelatedClues > 0
+            ? "You have gathered clues connected to this puzzle. Return to examine it closely."
+            : "Inspect objects in this memory door to uncover clues connected to this puzzle.";
+          card.append(hint);
+        }
+
+        body.append(card);
       }
     }
   } else if (activeTab === "notes") {

@@ -16,6 +16,7 @@ import {
 import { cancelActiveHold, cancelKeyboardHold, startKeyboardHold } from "./effects/holdToSpend.js";
 import { captureNoteSnapshot, playSealAnimation } from "./effects/sealAnimation.js";
 import {
+  attemptPuzzle,
   chooseEnding,
   chooseOption,
   closeObjectInspection,
@@ -28,8 +29,12 @@ import {
   debugSpendAllCards,
   enterFinalDoor,
   enterSetting,
+  getActiveGateConsequences,
   getCurrentGate,
+  getCurrentPuzzle,
   getCurrentRoom,
+  getEndingConsequences,
+  getFinalReflections,
   getGateChoices,
   getInspectedObjectDetail,
   getJournalData,
@@ -38,6 +43,7 @@ import {
   isFinalDoorUnlocked,
   latestNoteCorrupted,
   loadGame,
+  makePuzzleDecision,
   startNewGame,
   submitNote
 } from "./engine.js";
@@ -126,6 +132,30 @@ function handleInspectObject(objectId) {
 function handleCloseInspection() {
   if (!closeObjectInspection()) return;
   render();
+}
+
+function handleAttemptPuzzle(attemptId) {
+  const result = attemptPuzzle(attemptId);
+  if (!result.ok) return;
+  render();
+  announceToScreenReader(
+    result.solved
+      ? `Puzzle solved. ${result.feedback}`
+      : `Incorrect attempt. ${result.feedback}`
+  );
+  if (result.solved) {
+    app.querySelector("[data-puzzle-decision]")?.focus();
+  } else {
+    app.querySelector(`[data-puzzle-attempt="${attemptId}"]`)?.focus();
+  }
+}
+
+function handleMakePuzzleDecision(optionId) {
+  const result = makePuzzleDecision(optionId);
+  if (!result.ok) return;
+  render();
+  announceToScreenReader(`Choice recorded. ${result.summary}`);
+  app.querySelector("[data-puzzle-panel]")?.focus?.();
 }
 
 function handleOpenJournal(tab = journalTab) {
@@ -477,19 +507,29 @@ function render() {
   } else if (state.phase === "note" && setting) {
     renderNote(app, setting, state, latestNoteCorrupted(), handleSealNote);
   } else if (state.phase === "final") {
-    renderFinal(app, state, handleChooseEnding);
+    renderFinal(app, state, handleChooseEnding, {
+      reflections: getFinalReflections()
+    });
   } else if (state.phase === "ending") {
-    renderEnding(app, state, handlePlayAgain);
+    renderEnding(app, state, handlePlayAgain, {
+      consequences: getEndingConsequences()
+    });
   } else {
     const gate = getCurrentGate();
     const choices = getGateChoices();
+    const { sceneNotes } = getActiveGateConsequences();
     if (gate && setting) {
       renderScene(app, setting, state, gate, choices, handleChoose, latestNoteCorrupted(), {
         quickSpend,
         room: getCurrentRoom(),
         inspectedDetail: getInspectedObjectDetail(),
         onInspectObject: handleInspectObject,
-        onCloseInspection: handleCloseInspection
+        onCloseInspection: handleCloseInspection,
+        puzzle: getCurrentPuzzle(),
+        onAttemptPuzzle: handleAttemptPuzzle,
+        onMakeDecision: handleMakePuzzleDecision,
+        onOpenJournal: handleOpenJournal,
+        consequenceNotes: sceneNotes
       });
     }
   }
