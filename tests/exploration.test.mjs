@@ -102,7 +102,7 @@ test("Discovered clues persist across loops and page refreshes", () => {
     assert.equal(getState().discoveredClues.length, 0);
 
     assert.equal(loadGame(storage), true);
-    assert.equal(getState().version, 2);
+    assert.equal(getState().version, 3);
     assert.equal(getState().loop, 2);
     assert.deepEqual(getState().discoveredClues, ["clue-ship-lockplate", "clue-ship-manifest"]);
     assert.deepEqual(getState().inspectedObjects, ["ship-brass-plate", "ship-manifest"]);
@@ -116,7 +116,7 @@ test("Discovered clues persist across loops and page refreshes", () => {
   }
 });
 
-test("Legacy v1 save migrates safely to v2 without losing progress", () => {
+test("Legacy v1 save migrates safely to v3 without losing progress", () => {
   const storage = createMemoryStorage();
   const legacyV1Save = {
     version: 1,
@@ -138,7 +138,7 @@ test("Legacy v1 save migrates safely to v2 without losing progress", () => {
 
   assert.equal(loadGame(storage), true);
   const state = getState();
-  assert.equal(state.version, 2);
+  assert.equal(state.version, 3);
   assert.equal(state.loop, 4);
   assert.deepEqual(state.completed, ["ship"]);
   assert.deepEqual(state.notes, ["4-1-7", "port"]);
@@ -146,9 +146,9 @@ test("Legacy v1 save migrates safely to v2 without losing progress", () => {
   assert.deepEqual(state.discoveredClues, []);
   assert.deepEqual(state.inspectedObjects, []);
 
-  // Verify storage was upgraded to version 2.
+  // Verify storage was upgraded to version 3.
   const persisted = JSON.parse(storage.getItem(SAVE_KEY));
-  assert.equal(persisted.version, 2);
+  assert.equal(persisted.version, 3);
 });
 
 test("Sacrificing a memory alters related object descriptions and Journal clues", () => {

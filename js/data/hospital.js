@@ -21,7 +21,14 @@ export default {
       fail: { text: "The keypad buzzes. On the wall, someone has scratched: [[0-9-2-2]]." },
       clue: { pattern: "0-?9-?2-?2", label: "Enter 0-9-2-2" },
       spend: { cards: ["name", "school"], lines: { name: "Read your own name through the ink" } },
-      pass: "The door unlocks with a soft click."
+      pass: "The door unlocks with a soft click.",
+      consequences: {
+        shipDecision: {
+          search_berths: {
+            sceneNote: "Clipped beside the bedside tray is the dried lower-berth tag you refused to leave on the sinking ship—someone pressed it flat so you would not lose it."
+          }
+        }
+      }
     },
     {
       id: "hospital-3",
@@ -30,7 +37,23 @@ export default {
       fail: { text: "You wait too long. When you lift the receiver, the line is dead. The caller ID reads: [[HOME]]." },
       clue: { pattern: "home", label: "Answer, 'I'm coming home.'" },
       spend: { cards: ["mum", "devface"] },
-      pass: "You lift the phone."
+      pass: "You lift the phone.",
+      consequences: {
+        hospitalDecision: {
+          reveal_truth: {
+            sceneNote: "Nurse Ella has already left the unredacted chart on the desk and steadied the receiver for you—the line from HOME is held open.",
+            bonusChoice: {
+              id: "consequence:hospital-3:reveal_truth",
+              label: "Lift the line Ella held open for you",
+              badge: "Choice",
+              pass: "You lift the receiver before the tone can fade."
+            }
+          },
+          hide_record: {
+            sceneNote: "With the addendum tucked out of sight, the ward feels stiller than ever. Each ring sounds like a question you are not sure you deserve to answer."
+          }
+        }
+      }
     }
   ],
   success: {
@@ -173,6 +196,74 @@ export default {
         clueIds: ["clue-hospital-clipboard", "clue-hospital-chart", "clue-hospital-keypad", "clue-hospital-phone"],
         resolution: "You survived the wreck and were admitted on 09/22. Nurse Ella kept watch while {{mum:Mum|your family}} waited for you to wake up and come home."
       }
-    ]
+    ],
+    puzzles: {
+      "hospital-2": {
+        id: "puzzle-hospital-record",
+        title: "Redacted Admission Dossier",
+        icon: "🩺",
+        prompt: "Three loose intake summaries have slipped from the hanging chart. Connect the admission date, patient origin, and attending nurse from the ward clues to verify which medical record is yours.",
+        memoryShift: {
+          cardId: "name",
+          prompt: "Three loose intake summaries have slipped from the hanging chart. Without your own name to anchor you, every file reads like Case 0922—a stranger's history. Connect the physical ward clues to identify the true record."
+        },
+        memoryInsight: {
+          cardId: "name",
+          text: "Tracing the pen grooves beneath the black marker, you still recognize the sharp slant of Aria—linking your chart directly to the sea-rescue admission."
+        },
+        relatedClueIds: ["clue-hospital-clipboard", "clue-hospital-chart", "clue-hospital-keypad"],
+        attempts: [
+          {
+            id: "intake-station",
+            label: "Intake 04/17 · Station Transfer · Attending: M. Cole",
+            correct: false,
+            feedback: "The date and initials do not match. Check the faded wristband, the corridor wall grooves, and the rounds clipboard."
+          },
+          {
+            id: "intake-walkin",
+            label: "Intake 09/22 · Unidentified Walk-In · Night Orderly",
+            correct: false,
+            feedback: "09/22 matches the wall grooves, but the blacked-out chart notes a rescue at sea and Nurse Ella's initials."
+          },
+          {
+            id: "intake-rescue",
+            label: "Intake 09/22 · Sea-Rescue Survivor · Attending: Ella",
+            correct: true,
+            feedback: "The brass clip releases. Tucked behind the chart is an unsent discharge addendum signed by Nurse Ella."
+          }
+        ],
+        decision: {
+          key: "hospitalDecision",
+          prompt: "Ella's addendum notes that the caller at HOME was warned you might never wake. Do you leave the unredacted record in the open for her, or hide it a little longer?",
+          memoryShift: {
+            cardId: "mum",
+            prompt: "Ella's addendum notes that someone at HOME was warned you might never wake, though their voice has faded from you. Do you leave the record in the open, or hide it?"
+          },
+          options: [
+            {
+              id: "reveal_truth",
+              label: "Leave the unredacted record on the desk for Ella",
+              summary: "You left the verified record in plain sight so Ella could finally connect the call from HOME.",
+              consequenceNote: "Ella holds the line open for you in the next room.",
+              memoryVariant: {
+                cardId: "mum",
+                summary: "You left the verified record in plain sight, trusting whoever waits on the line even without remembering their voice."
+              }
+            },
+            {
+              id: "hide_record",
+              label: "Hide the addendum beneath the mattress",
+              summary: "You slipped the addendum out of sight to spare whoever is waiting from another fragile hope.",
+              consequenceNote: "Your instinct to hide painful records follows you into the Library.",
+              memoryVariant: {
+                cardId: "name",
+                summary: "You hid the unnamed addendum beneath the mattress, keeping Case 0922 quiet a little longer."
+              }
+            }
+          ]
+        },
+        journalSolvedSummary: "Matched admission 09/22, sea-rescue origin, and Nurse Ella's initials to uncover the unsent discharge addendum."
+      }
+    }
   }
 };

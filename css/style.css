@@ -615,3 +615,75 @@ body[data-reduced-motion="true"] .journal-trigger-btn,
 body[data-reduced-motion="true"] .journal-tab {
   transition: none;
 }
+
+/* Environmental puzzles & branching consequences */
+.puzzle-section {
+  border-color: color-mix(in srgb, var(--accent) 34%, transparent);
+  background: color-mix(in srgb, var(--bg) 76%, rgba(255, 255, 255, 0.03));
+}
+
+.puzzle-section.is-solved {
+  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+}
+
+.puzzle-status-badge {
+  background: color-mix(in srgb, var(--text) 12%, transparent);
+  color: var(--text);
+}
+
+.puzzle-status-badge.is-solved {
+  background: color-mix(in srgb, var(--accent) 20%, transparent);
+  color: var(--accent);
+}
+
+.puzzle-attempt-btn,
+.puzzle-decision-btn {
+  border-color: color-mix(in srgb, var(--text) 26%, transparent);
+  background: color-mix(in srgb, var(--bg) 62%, transparent);
+}
+
+.puzzle-attempt-btn:hover,
+.puzzle-attempt-btn:focus-visible,
+.puzzle-decision-btn:hover,
+.puzzle-decision-btn:focus-visible {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+
+.puzzle-feedback.is-wrong {
+  border-color: color-mix(in srgb, var(--text-secondary) 48%, transparent);
+  background: color-mix(in srgb, var(--text-secondary) 10%, transparent);
+  color: var(--text);
+}
+
+.puzzle-feedback.is-solved {
+  border-color: color-mix(in srgb, var(--accent) 48%, transparent);
+  background: color-mix(in srgb, var(--accent) 11%, transparent);
+  color: var(--text);
+}
+
+.puzzle-decision-box {
+  border-color: color-mix(in srgb, var(--accent) 38%, transparent);
+  background: color-mix(in srgb, var(--bg) 82%, rgba(0, 0, 0, 0.22));
+}
+
+.journal-relevant-tag {
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+  color: var(--accent);
+}
+
+.consequence-note {
+  background: color-mix(in srgb, var(--accent) 7%, transparent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .puzzle-attempt-btn,
+  .puzzle-decision-btn {
+    transition: none;
+  }
+}
+
+body[data-reduced-motion="true"] .puzzle-attempt-btn,
+body[data-reduced-motion="true"] .puzzle-decision-btn {
+  transition: none;
+}

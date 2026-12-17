@@ -6,12 +6,13 @@ import {
   SECRET_WORD,
   SETTINGS
 } from "./config.js";
+import { ENDING_CONSEQUENCES, FINAL_REFLECTIONS } from "./data/endings.js";
 import { MEMORIES } from "./data/memories.js";
 import { clampNoteText, corruptNote as applyNoteCorruption } from "./notes.js";
 import { clearSave, loadState, saveState } from "./storage.js";
 
-const STATE_VERSION = 2;
-const ACCEPTED_SAVE_VERSIONS = [1, STATE_VERSION];
+const STATE_VERSION = 3;
+const ACCEPTED_SAVE_VERSIONS = [1, 2, STATE_VERSION];
 const VALID_PHASES = new Set(["hub", "scene", "result", "note", "final", "ending"]);
 
 let state = createInitialState();
@@ -36,7 +37,11 @@ function createInitialState() {
     ending: null,
     discoveredClues: [],
     inspectedObjects: [],
-    selectedObjectId: null
+    selectedObjectId: null,
+    solvedPuzzles: {},
+    puzzleAttempts: {},
+    puzzleFeedback: null,
+    choices: {}
   };
 }
 
@@ -129,6 +134,44 @@ export function consumeStorageWarning() {
   return true;
 }
 
+function sanitizeSolvedPuzzles(raw) {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
+  const out = {};
+  for (const [puzzleId, entry] of Object.entries(raw)) {
+    if (typeof puzzleId !== "string" || !entry || typeof entry !== "object") continue;
+    if (entry.solved !== true) continue;
+    out[puzzleId] = {
+      solved: true,
+      attemptId: typeof entry.attemptId === "string" ? entry.attemptId : "",
+      decisionId: typeof entry.decisionId === "string" ? entry.decisionId : null,
+      memoryAltered: Boolean(entry.memoryAltered)
+    };
+  }
+  return out;
+}
+
+function sanitizePuzzleAttempts(raw) {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
+  const out = {};
+  for (const [puzzleId, count] of Object.entries(raw)) {
+    if (typeof puzzleId === "string" && Number.isInteger(count) && count >= 0) {
+      out[puzzleId] = count;
+    }
+  }
+  return out;
+}
+
+function sanitizeChoices(raw) {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
+  const out = {};
+  for (const [key, value] of Object.entries(raw)) {
+    if (typeof key === "string" && key.length > 0 && typeof value === "string" && value.length > 0) {
+      out[key] = value;
+    }
+  }
+  return out;
+}
+
 function hydrateState(saved) {
   const base = createInitialState();
   const savedMemories = new Map(
@@ -156,7 +199,11 @@ function hydrateState(saved) {
     ending: typeof saved.ending === "string" ? saved.ending : null,
     discoveredClues: uniqueStrings(saved.discoveredClues),
     inspectedObjects: uniqueStrings(saved.inspectedObjects),
-    selectedObjectId: typeof saved.selectedObjectId === "string" ? saved.selectedObjectId : null
+    selectedObjectId: typeof saved.selectedObjectId === "string" ? saved.selectedObjectId : null,
+    solvedPuzzles: sanitizeSolvedPuzzles(saved.solvedPuzzles),
+    puzzleAttempts: sanitizePuzzleAttempts(saved.puzzleAttempts),
+    puzzleFeedback: null,
+    choices: sanitizeChoices(saved.choices)
   };
 }
 
@@ -192,6 +239,7 @@ export function enterSetting(settingId) {
   state.lastText = "";
   state.showSpendWarning = false;
   state.selectedObjectId = null;
+  state.puzzleFeedback = null;
   saveGame();
   return true;
 }
@@ -215,11 +263,51 @@ export function unspentCount() {
   return state.memories.filter(m => !m.spent).length;
 }
 
+export function getActiveGateConsequences() {
+  const gate = getCurrentGate();
+  if (!gate || !gate.consequences || typeof gate.consequences !== "object") {
+    return { sceneNotes: [], bonusChoices: [] };
+  }
+
+  const sceneNotes = [];
+  const bonusChoices = [];
+
+  for (const [choiceKey, branches] of Object.entries(gate.consequences)) {
+    const chosenValue = state.choices[choiceKey];
+    if (!chosenValue || !branches || typeof branches !== "object") continue;
+    const branch = branches[chosenValue];
+    if (!branch) continue;
+    if (branch.sceneNote) {
+      sceneNotes.push(branch.sceneNote);
+    }
+    if (branch.bonusChoice && branch.bonusChoice.id && branch.bonusChoice.label) {
+      bonusChoices.push({
+        id: branch.bonusChoice.id,
+        label: branch.bonusChoice.label,
+        badge: branch.bonusChoice.badge ?? "Choice",
+        pass: branch.bonusChoice.pass ?? gate.pass
+      });
+    }
+  }
+
+  return { sceneNotes, bonusChoices };
+}
+
 export function getGateChoices() {
   const gate = getCurrentGate();
   if (!gate) return [];
 
   const choices = [];
+
+  const { bonusChoices } = getActiveGateConsequences();
+  for (const bonus of bonusChoices) {
+    choices.push({
+      kind: "consequence",
+      id: bonus.id,
+      label: bonus.label,
+      badge: bonus.badge
+    });
+  }
 
   for (const cardId of gate.spend.cards) {
     const card = state.memories.find(m => m.id === cardId);
@@ -263,11 +351,22 @@ export function chooseOption(choiceId) {
     state.lastResult = "fail";
     state.lastText = gate.fail.text;
     state.selectedObjectId = null;
+    state.puzzleFeedback = null;
     saveGame();
     return state;
   }
 
   let validPass = choiceId === "clue";
+  let passText = gate.pass;
+
+  if (!validPass) {
+    const { bonusChoices } = getActiveGateConsequences();
+    const matchedBonus = bonusChoices.find(item => item.id === choiceId);
+    if (matchedBonus) {
+      validPass = true;
+      passText = matchedBonus.pass ?? gate.pass;
+    }
+  }
 
   if (choiceId.startsWith("spend:")) {
     const cardId = choiceId.slice("spend:".length);
@@ -294,12 +393,14 @@ export function chooseOption(choiceId) {
     state.lastResult = "success";
     state.lastText = setting.success.text;
     state.selectedObjectId = null;
+    state.puzzleFeedback = null;
   } else {
     state.gateIndex += 1;
     state.phase = "scene";
     state.lastResult = null;
-    state.lastText = gate.pass;
+    state.lastText = passText;
     state.selectedObjectId = null;
+    state.puzzleFeedback = null;
   }
 
   saveGame();
@@ -322,6 +423,7 @@ export function submitNote(text) {
   state.lastText = "";
   state.showSpendWarning = false;
   state.selectedObjectId = null;
+  state.puzzleFeedback = null;
 
   // Check fragments before the loop cap so completing the final setting on loop === MAX_LOOPS still unlocks the final door.
   if (state.completed.length === SETTINGS.length) {
@@ -529,10 +631,235 @@ export function getDiscoveredClues() {
   return clues;
 }
 
+function findRawCurrentPuzzle() {
+  if (state.phase !== "scene") return null;
+  const setting = findCurrentSetting();
+  const gate = getCurrentGate();
+  if (!setting || !gate) return null;
+  return setting.exploration?.puzzles?.[gate.id] ?? null;
+}
+
+function collectAllPuzzles() {
+  const entries = [];
+  for (const setting of SETTINGS) {
+    const puzzles = setting.exploration?.puzzles;
+    if (!puzzles || typeof puzzles !== "object") continue;
+    for (const [gateId, puzzle] of Object.entries(puzzles)) {
+      if (!puzzle || !puzzle.id) continue;
+      entries.push({ setting, gateId, puzzle });
+    }
+  }
+  return entries;
+}
+
+function resolveDecisionOption(option, memories = state.memories) {
+  const variant = option.memoryVariant;
+  const shifted = Boolean(variant && isMemorySpent(variant.cardId, memories));
+  return {
+    id: option.id,
+    label: option.label,
+    summary: shifted && variant.summary ? variant.summary : option.summary,
+    consequenceNote: option.consequenceNote ?? "",
+    memoryAltered: shifted
+  };
+}
+
+export function getCurrentPuzzle() {
+  const raw = findRawCurrentPuzzle();
+  if (!raw) return null;
+
+  const discoveredSet = new Set(state.discoveredClues);
+  const allClueEntries = collectAllClueEntries();
+  const clueById = new Map(allClueEntries.map(entry => [entry.clue.id, entry.clue]));
+
+  const shift = raw.memoryShift;
+  const memoryAltered = Boolean(shift && isMemorySpent(shift.cardId, state.memories));
+  const prompt = memoryAltered && shift.prompt ? shift.prompt : raw.prompt;
+
+  let memoryInsight = null;
+  if (raw.memoryInsight) {
+    const spent = isMemorySpent(raw.memoryInsight.cardId, state.memories);
+    memoryInsight = {
+      cardId: raw.memoryInsight.cardId,
+      unlocked: !spent,
+      text: spent ? "" : raw.memoryInsight.text
+    };
+  }
+
+  const relatedClueIds = Array.isArray(raw.relatedClueIds) ? raw.relatedClueIds : [];
+  const relatedClues = relatedClueIds.map(clueId => {
+    const discovered = discoveredSet.has(clueId);
+    const clueData = clueById.get(clueId);
+    const resolved = discovered && clueData ? resolveClueView(clueData, state.memories) : null;
+    return {
+      id: clueId,
+      discovered,
+      title: resolved ? resolved.title : null
+    };
+  });
+
+  const solvedRecord = state.solvedPuzzles[raw.id] ?? null;
+  const solved = Boolean(solvedRecord?.solved);
+  const attemptsCount = state.puzzleAttempts[raw.id] ?? 0;
+  const feedback = state.puzzleFeedback?.puzzleId === raw.id ? { ...state.puzzleFeedback } : null;
+
+  let decision = null;
+  if (raw.decision) {
+    const decisionShift = raw.decision.memoryShift;
+    const decisionMemoryAltered = Boolean(decisionShift && isMemorySpent(decisionShift.cardId, state.memories));
+    const chosenId = state.choices[raw.decision.key] ?? null;
+    const rawChosen = chosenId
+      ? (raw.decision.options ?? []).find(opt => opt.id === chosenId) ?? null
+      : null;
+
+    decision = {
+      key: raw.decision.key,
+      prompt: decisionMemoryAltered && decisionShift.prompt ? decisionShift.prompt : raw.decision.prompt,
+      memoryAltered: decisionMemoryAltered,
+      chosenId,
+      chosenOption: rawChosen ? resolveDecisionOption(rawChosen, state.memories) : null,
+      options: (raw.decision.options ?? []).map(opt => ({
+        id: opt.id,
+        label: opt.label
+      }))
+    };
+  }
+
+  return {
+    id: raw.id,
+    title: raw.title,
+    icon: raw.icon,
+    prompt,
+    memoryAltered,
+    memoryInsight,
+    relatedClues,
+    discoveredRelatedCount: relatedClues.filter(c => c.discovered).length,
+    totalRelatedCount: relatedClues.length,
+    solved,
+    attemptsCount,
+    attempts: (raw.attempts ?? []).map(attempt => ({
+      id: attempt.id,
+      label: attempt.label
+    })),
+    feedback,
+    decision,
+    journalSolvedSummary: raw.journalSolvedSummary ?? ""
+  };
+}
+
+export function attemptPuzzle(attemptId) {
+  const raw = findRawCurrentPuzzle();
+  if (!raw) {
+    return { ok: false, solved: false, feedback: "" };
+  }
+  if (state.solvedPuzzles[raw.id]?.solved) {
+    return { ok: false, solved: true, feedback: "" };
+  }
+
+  const attempt = (raw.attempts ?? []).find(item => item.id === attemptId);
+  if (!attempt) {
+    return { ok: false, solved: false, feedback: "" };
+  }
+
+  if (attempt.correct) {
+    const shift = raw.memoryShift;
+    const memoryAltered = Boolean(shift && isMemorySpent(shift.cardId, state.memories));
+    state.solvedPuzzles[raw.id] = {
+      solved: true,
+      attemptId: attempt.id,
+      decisionId: raw.decision ? (state.choices[raw.decision.key] ?? null) : null,
+      memoryAltered
+    };
+    state.puzzleFeedback = {
+      puzzleId: raw.id,
+      status: "solved",
+      message: attempt.feedback
+    };
+    saveGame();
+    return { ok: true, solved: true, feedback: attempt.feedback };
+  }
+
+  state.puzzleAttempts[raw.id] = (state.puzzleAttempts[raw.id] ?? 0) + 1;
+  state.puzzleFeedback = {
+    puzzleId: raw.id,
+    status: "wrong",
+    message: attempt.feedback
+  };
+  saveGame();
+  return { ok: true, solved: false, feedback: attempt.feedback };
+}
+
+export function makePuzzleDecision(optionId) {
+  const raw = findRawCurrentPuzzle();
+  if (!raw || !raw.decision || !state.solvedPuzzles[raw.id]?.solved) {
+    return { ok: false, key: null, optionId: null, summary: "" };
+  }
+
+  const decisionKey = raw.decision.key;
+  if (state.choices[decisionKey]) {
+    return { ok: false, key: decisionKey, optionId: state.choices[decisionKey], summary: "" };
+  }
+
+  const rawOption = (raw.decision.options ?? []).find(opt => opt.id === optionId);
+  if (!rawOption) {
+    return { ok: false, key: decisionKey, optionId: null, summary: "" };
+  }
+
+  state.choices[decisionKey] = rawOption.id;
+  state.solvedPuzzles[raw.id].decisionId = rawOption.id;
+
+  const resolved = resolveDecisionOption(rawOption, state.memories);
+  state.puzzleFeedback = {
+    puzzleId: raw.id,
+    status: "decided",
+    message: resolved.summary
+  };
+  saveGame();
+  return {
+    ok: true,
+    key: decisionKey,
+    optionId: rawOption.id,
+    summary: resolved.summary
+  };
+}
+
+export function getFinalReflections() {
+  const reflections = [];
+  for (const [key, branches] of Object.entries(FINAL_REFLECTIONS)) {
+    const chosen = state.choices[key];
+    if (chosen && branches[chosen]) {
+      reflections.push({ key, choiceId: chosen, text: branches[chosen] });
+    }
+  }
+  return reflections;
+}
+
+export function getEndingConsequences() {
+  const echoes = [];
+  for (const [key, branches] of Object.entries(ENDING_CONSEQUENCES)) {
+    const chosen = state.choices[key];
+    if (chosen && branches[chosen]) {
+      echoes.push({ key, choiceId: chosen, text: branches[chosen] });
+    }
+  }
+  return echoes;
+}
+
 export function getJournalData() {
   const allClueEntries = collectAllClueEntries();
   const discoveredSet = new Set(state.discoveredClues);
-  const clues = getDiscoveredClues();
+  const activePuzzle = findRawCurrentPuzzle();
+  const activeUnsolvedClueIds = new Set(
+    activePuzzle && !state.solvedPuzzles[activePuzzle.id]?.solved
+      ? (activePuzzle.relatedClueIds ?? [])
+      : []
+  );
+
+  const clues = getDiscoveredClues().map(clue => ({
+    ...clue,
+    relevantToActivePuzzle: activeUnsolvedClueIds.has(clue.id)
+  }));
+
   const notes = state.notes.map((raw, index) => ({
     loop: index + 1,
     text: corruptNote(raw, state.memories),
@@ -569,11 +896,40 @@ export function getJournalData() {
     }
   }
 
+  const puzzles = collectAllPuzzles().map(({ setting, puzzle }) => {
+    const relatedIds = Array.isArray(puzzle.relatedClueIds) ? puzzle.relatedClueIds : [];
+    const foundRelatedClues = relatedIds.filter(id => discoveredSet.has(id)).length;
+    const solved = Boolean(state.solvedPuzzles[puzzle.id]?.solved);
+    const chosenId = puzzle.decision ? (state.choices[puzzle.decision.key] ?? null) : null;
+    const rawChosen = chosenId
+      ? (puzzle.decision.options ?? []).find(opt => opt.id === chosenId) ?? null
+      : null;
+    const resolvedDecision = rawChosen ? resolveDecisionOption(rawChosen, state.memories) : null;
+
+    return {
+      id: puzzle.id,
+      title: puzzle.title,
+      icon: puzzle.icon,
+      settingId: setting.id,
+      settingTitle: setting.title,
+      settingIcon: setting.door.icon,
+      solved,
+      foundRelatedClues,
+      totalRelatedClues: relatedIds.length,
+      solvedSummary: solved ? (puzzle.journalSolvedSummary ?? "") : "",
+      decisionLabel: resolvedDecision ? resolvedDecision.label : null,
+      decisionSummary: resolvedDecision ? resolvedDecision.summary : null,
+      consequenceNote: resolvedDecision ? resolvedDecision.consequenceNote : null,
+      memoryAltered: Boolean(resolvedDecision?.memoryAltered || state.solvedPuzzles[puzzle.id]?.memoryAltered)
+    };
+  });
+
   return {
     clues,
     totalClues: allClueEntries.length,
     notes,
     unresolvedMysteries,
-    resolvedMysteries
+    resolvedMysteries,
+    puzzles
   };
 }

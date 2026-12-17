@@ -30,7 +30,23 @@ export default {
       fail: { text: "You jump and miss. The crew member, [[MARA]], is the last voice you hear as you fall." },
       clue: { pattern: "mara", label: "Call out to Mara" },
       spend: { cards: ["mum", "name"] },
-      pass: "Mara's hands catch your wrist."
+      pass: "Mara's hands catch your wrist.",
+      consequences: {
+        shipDecision: {
+          trust_mara: {
+            sceneNote: "High above the swell, the crimson glow of your flare still hangs in the spray. Mara has already braced a lifeline for you.",
+            bonusChoice: {
+              id: "consequence:ship-3:trust_mara",
+              label: "Catch the lifeline Mara braced for your flare",
+              badge: "Choice",
+              pass: "Mara hauls you aboard before the davits groan free."
+            }
+          },
+          search_berths: {
+            sceneNote: "Your lungs burn from sweeping the lower berths. Mara's boat is already swinging clear, her shout tight with alarm—yet a folded berth tag now rests safe in your pocket."
+          }
+        }
+      }
     }
   ],
   success: {
@@ -195,6 +211,74 @@ export default {
         clueIds: ["clue-ship-lockplate", "clue-ship-manifest", "clue-ship-jacket", "clue-ship-signpost", "clue-ship-lanyard"],
         resolution: "You went back to Cabin 417 for {{devface:Dev's|a child's}} yellow jacket, climbed the port stairs as the hull flooded, and reached Mara's lifeboat at the last second."
       }
-    ]
+    ],
+    puzzles: {
+      "ship-2": {
+        id: "puzzle-ship-nav",
+        title: "Bulkhead Navigation Chart",
+        icon: "🧭",
+        prompt: "A brass emergency routing chart is bolted beside the corridor bulkhead. Plot the correct escape bearing from your cabin to unlatch the storm-flare locker beneath it.",
+        memoryShift: {
+          cardId: "devface",
+          prompt: "A brass emergency routing chart is bolted beside the corridor bulkhead. You clutch the small yellow jacket without remembering whose it is. Plot the escape bearing from the cabin to unlatch the storm-flare locker."
+        },
+        memoryInsight: {
+          cardId: "rain",
+          text: "Through the upper vent, the sharp scent of rain pulls cleanly toward the port side—confirming the port stairwell is sheltered from the breaking swell."
+        },
+        relatedClueIds: ["clue-ship-lockplate", "clue-ship-manifest", "clue-ship-signpost"],
+        attempts: [
+          {
+            id: "starboard-208",
+            label: "Starboard ladder · Upper Deck 208",
+            correct: false,
+            feedback: "The brass needle shudders and slips back. The corridor bulkhead markings cross out the starboard side, and your boarding slip does not list Deck 208."
+          },
+          {
+            id: "midship-boiler",
+            label: "Midship hatch · Boiler Passage",
+            correct: false,
+            feedback: "The latch stays jammed. Neither the lower-deck cabin slip nor the crew's grease-pencil notice points toward midship."
+          },
+          {
+            id: "port-417",
+            label: "Port stairs · Up from Cabin 417",
+            correct: true,
+            feedback: "The brass pointer locks onto the port stairwell from Cabin 417. Beneath the chart, the emergency flare locker clicks open."
+          }
+        ],
+        decision: {
+          key: "shipDecision",
+          prompt: "Inside lies one last storm flare and a wet crew log showing Mara held the final lifeboat against orders. What do you do?",
+          memoryShift: {
+            cardId: "devface",
+            prompt: "Inside lies one last storm flare and a wet crew log showing Mara held the final lifeboat against orders. Even without a face to attach to the yellow jacket, the choice weighs heavy. What do you do?"
+          },
+          options: [
+            {
+              id: "trust_mara",
+              label: "Fire the flare for Mara's lifeboat",
+              summary: "You trusted Mara and fired the storm flare from the port stairwell, signalling the launch early.",
+              consequenceNote: "Mara spots your flare before you reach the davits and braces a lifeline.",
+              memoryVariant: {
+                cardId: "mum",
+                summary: "You fired the storm flare toward the shouting crew on the water, trusting a steadiness you could no longer name."
+              }
+            },
+            {
+              id: "search_berths",
+              label: "Keep the flare dark and sweep the lower berths",
+              summary: "You held back the flare to sweep the flooding corridor one last time for anyone left behind.",
+              consequenceNote: "You arrive late at the davits, carrying a waterlogged berth tag that follows you into later memories.",
+              memoryVariant: {
+                cardId: "devface",
+                summary: "You swept the flooding corridor in the dark, searching for someone whose face had already slipped away."
+              }
+            }
+          ]
+        },
+        journalSolvedSummary: "Plotted the port-stairway escape from Cabin 417 and unlatched the storm-flare locker."
+      }
+    }
   }
 };

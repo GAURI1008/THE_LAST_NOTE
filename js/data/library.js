@@ -30,7 +30,28 @@ export default {
       fail: { text: "The shelves rearrange. The Keeper whispers: '[[Left3]]. Left side, third shelf.'" },
       clue: { pattern: "left ?3|3 ?left", label: "Go to the left side, third shelf" },
       spend: { cards: ["devface", "name"] },
-      pass: "You find the book."
+      pass: "You find the book.",
+      consequences: {
+        hospitalDecision: {
+          hide_record: {
+            sceneNote: "The Keeper's voice softens in the shadows. 'You hid the hospital addendum beneath the mattress, too. You have always known how to bury what hurts.'"
+          }
+        },
+        libraryDecision: {
+          preserve_archive: {
+            sceneNote: "Because you left the hidden ledger unlatched, the shelves stop shifting. A warm amber light rests directly on the left side, third shelf.",
+            bonusChoice: {
+              id: "consequence:library-3:preserve_archive",
+              label: "Follow the open ledger's light to Left 3",
+              badge: "Choice",
+              pass: "The shelves part quietly and place the book in your hands."
+            }
+          },
+          seal_archive: {
+            sceneNote: "With the hidden ledger locked back behind glass, the aisle stretches darker and the Keeper watches in cautious silence."
+          }
+        }
+      }
     }
   ],
   success: {
@@ -173,6 +194,74 @@ export default {
         clueIds: ["clue-library-ledger", "clue-library-case", "clue-library-margin", "clue-library-mirror"],
         resolution: "The Keeper's handwriting, lullaby, and reflection are all yours. You built this library to lock away the grief until you were strong enough to face it."
       }
-    ]
+    ],
+    puzzles: {
+      "library-2": {
+        id: "puzzle-library-archive",
+        title: "Recessed Index Alcove",
+        icon: "🗝️",
+        prompt: "Behind the reading-room lectern sits a narrow brass index lock guarding a hidden archive passage. Combine the shelf heading from the stacks with the engraved word from the glass case to open it.",
+        memoryShift: {
+          cardId: "school",
+          prompt: "Behind the reading-room lectern sits a narrow brass index lock guarding a hidden passage. The handwriting on the catalogue slips feels unfamiliar now, yet the brass dials still answer to the shelf heading and clasp engraving."
+        },
+        memoryInsight: {
+          cardId: "song",
+          text: "As your fingers brush the second dial, the clothbound book hums four gentle bars you remember by heart—guiding you toward the soothing word engraved on the clasp."
+        },
+        relatedClueIds: ["clue-library-ledger", "clue-library-case"],
+        attempts: [
+          {
+            id: "ash-silence",
+            label: "Shelf: ASH · Key: SILENCE",
+            correct: false,
+            feedback: "The brass tumblers resist. The circulation ledger uses a warmer shelf heading, and the glass case holds a gentler word."
+          },
+          {
+            id: "ember-forget",
+            label: "Shelf: EMBER · Key: FORGET",
+            correct: false,
+            feedback: "The first dial catches cleanly on EMBER, but the second jams. Look again at the tiny letters along the glass case clasp."
+          },
+          {
+            id: "ember-lullaby",
+            label: "Shelf: EMBER · Key: LULLABY",
+            correct: true,
+            feedback: "A hidden alcove clicks open behind the velvet curtain, revealing the Keeper's Unbound Ledger—warm with ash and written in your own hand."
+          }
+        ],
+        decision: {
+          key: "libraryDecision",
+          prompt: "The unbound ledger holds the raw, burning pages of the night the ship went down. Do you leave the archive open, or lock the worst pages back behind glass?",
+          memoryShift: {
+            cardId: "song",
+            prompt: "The unbound ledger lies silent in the alcove—no melody softens the burning pages inside. Do you leave the archive open, or lock it back behind glass?"
+          },
+          options: [
+            {
+              id: "preserve_archive",
+              label: "Keep the hidden ledger open",
+              summary: "You left the unbound ledger open on the lectern, refusing to hide the grief any longer.",
+              consequenceNote: "The Keeper lowers the shifting shelves ahead, lighting your way to Left 3.",
+              memoryVariant: {
+                cardId: "school",
+                summary: "You left the unbound ledger open even though the careful handwriting inside no longer felt familiar."
+              }
+            },
+            {
+              id: "seal_archive",
+              label: "Lock the ledger back behind the glass",
+              summary: "You latched the hidden alcove shut, sparing yourself the heat of those pages for now.",
+              consequenceNote: "Ash clings to your fingers as you leave the stacks, noticed by those you meet later.",
+              memoryVariant: {
+                cardId: "song",
+                summary: "You locked the silent ledger back behind glass, leaving the reading room cold and still."
+              }
+            }
+          ]
+        },
+        journalSolvedSummary: "Aligned EMBER and LULLABY on the recessed index lock to open the hidden archive alcove."
+      }
+    }
   }
 };

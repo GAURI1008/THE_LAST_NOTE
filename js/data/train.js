@@ -21,7 +21,14 @@ export default {
       fail: { text: "She vanishes mid-sentence. Carved into the jammed door is a name: [[LINA]]." },
       clue: { pattern: "lina", label: "Say, 'Thank you, Lina.'" },
       spend: { cards: ["mum", "song"] },
-      pass: "The door gives way."
+      pass: "The door gives way.",
+      consequences: {
+        libraryDecision: {
+          seal_archive: {
+            sceneNote: "Lina glances at the faint soot on your fingertips. 'You locked the heavy pages away again in the library, didn't you?' she murmurs gently."
+          }
+        }
+      }
     },
     {
       id: "train-3",
@@ -30,7 +37,23 @@ export default {
       fail: { text: "The humming is the song you can't place. Words fog the glass: LET GO, OR [[HOLD]] ON." },
       clue: { pattern: "hold", label: "Hold on" },
       spend: { cards: ["devface", "name"] },
-      pass: "The door opens onto light."
+      pass: "The door opens onto light.",
+      consequences: {
+        trainDecision: {
+          trust_lina: {
+            sceneNote: "Lina stands quietly beside you, resting a warm hand near the misted glass as the humming swells into a steady welcome.",
+            bonusChoice: {
+              id: "consequence:train-3:trust_lina",
+              label: "Step with Lina through the humming light",
+              badge: "Choice",
+              pass: "The handleless door parts smoothly onto warm light."
+            }
+          },
+          question_lina: {
+            sceneNote: "You stand alone before the misted glass. Without Lina's shelter, the humming behind the timber sounds starkly, unmistakably real."
+          }
+        }
+      }
     }
   ],
   success: {
@@ -164,6 +187,74 @@ export default {
         clueIds: ["clue-train-seat", "clue-train-lina", "clue-train-map", "clue-train-glass"],
         resolution: "The train has no fixed terminus—it keeps looping from Seat 12 until you choose whether to hold on and step off into the light."
       }
-    ]
+    ],
+    puzzles: {
+      "train-2": {
+        id: "puzzle-train-journey",
+        title: "Brass Destination Board",
+        icon: "🚉",
+        prompt: "Beside the jammed sliding door, a mechanical destination board clacks endlessly through blank slats. Connect your seat plaque, the route diagram, and the name carved in the frame to set how this journey ends.",
+        memoryShift: {
+          cardId: "mum",
+          prompt: "Beside the jammed sliding door, a mechanical destination board clacks through blank slats. The passenger's smile feels distant now, like a kindness from a dream—yet the seat number, route map, and carved wood still hold the truth."
+        },
+        memoryInsight: {
+          cardId: "mum",
+          text: "Something in Lina's patient cadence mirrors Mum's voice—telling you she was never here to trap you, only to keep you company until you were ready to choose a stop."
+        },
+        relatedClueIds: ["clue-train-seat", "clue-train-lina", "clue-train-map"],
+        attempts: [
+          {
+            id: "wait-terminus",
+            label: "Wait for the final terminus · Seat 1",
+            correct: false,
+            feedback: "The slats spin right back to blank. The carriage route diagram shows no fixed terminus, and your polished brass plaque is not Seat 1."
+          },
+          {
+            id: "pull-brake",
+            label: "Force the emergency brake · Leave the carriage",
+            correct: false,
+            feedback: "The brake lever will not move. Your unpunched stub warns that the train keeps running until you choose where to step off."
+          },
+          {
+            id: "seat12-lina-choose",
+            label: "Claim Seat 12 · Name Lina · Choose your own stop",
+            correct: true,
+            feedback: "The slats settle with a soft chime. The train is a loop of mercy—it never had a fixed station because Lina was waiting for you to choose whether to return."
+          }
+        ],
+        decision: {
+          key: "trainDecision",
+          prompt: "Lina stands beside the unlatched doorway. She offers to walk with you to the handleless door ahead, or step back so you can face what is humming behind it alone.",
+          memoryShift: {
+            cardId: "mum",
+            prompt: "Lina stands beside the unlatched doorway, her gentle expression hard to place. Do you walk with her to the last carriage, or face the humming door alone?"
+          },
+          options: [
+            {
+              id: "trust_lina",
+              label: "Trust Lina to walk with you to the last carriage",
+              summary: "You accepted Lina's hand, carrying the quiet mercy of the journey toward the humming door.",
+              consequenceNote: "Lina steadies you at the handleless door in the last carriage.",
+              memoryVariant: {
+                cardId: "mum",
+                summary: "You walked beside Lina even though you could no longer remember whose gentleness she echoed."
+              }
+            },
+            {
+              id: "question_lina",
+              label: "Question the comfort and walk alone",
+              summary: "You stepped past Lina on your own, refusing to mistake a soothing loop for home.",
+              consequenceNote: "You reach the last carriage alone with sharper clarity, remembered at the Final Door.",
+              memoryVariant: {
+                cardId: "devface",
+                summary: "You walked alone toward the humming door, determined to face whoever waited beyond the glass."
+              }
+            }
+          ]
+        },
+        journalSolvedSummary: "Set the brass destination board using Seat 12, Lina's name, and the looping route map, uncovering why the station never came."
+      }
+    }
   }
 };
