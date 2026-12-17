@@ -78,6 +78,15 @@ function handleResize() {
   }
 }
 
+function handleVisibilityChange() {
+  if (document.hidden) {
+    stopAnimation();
+  } else if (layerEl && !isReducedMotionEnabled() && rafId === null) {
+    lastFrameTime = 0;
+    rafId = requestAnimationFrame(stepFrame);
+  }
+}
+
 function attachListeners() {
   if (listenersAttached) return;
   window.addEventListener("pointermove", handlePointerMove, { passive: true });
@@ -86,6 +95,7 @@ function attachListeners() {
   window.addEventListener("touchend", handleTouchEnd, { passive: true });
   window.addEventListener("touchcancel", handleTouchEnd, { passive: true });
   window.addEventListener("resize", handleResize, { passive: true });
+  document.addEventListener("visibilitychange", handleVisibilityChange);
   listenersAttached = true;
 }
 
@@ -97,6 +107,7 @@ function detachListeners() {
   window.removeEventListener("touchend", handleTouchEnd);
   window.removeEventListener("touchcancel", handleTouchEnd);
   window.removeEventListener("resize", handleResize);
+  document.removeEventListener("visibilitychange", handleVisibilityChange);
   listenersAttached = false;
 }
 

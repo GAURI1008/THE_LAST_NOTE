@@ -797,3 +797,125 @@ body[data-reduced-motion="true"] .recon-node-btn,
 body[data-reduced-motion="true"] .recon-secret-choice {
   transition: none;
 }
+
+/* ==========================================================================
+   Phase 4: Storytelling Transitions, Consistent Audio Controls, Credits & Mobile Polish
+   ========================================================================== */
+
+@keyframes panel-soft-reveal {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.panel-reveal {
+  animation: panel-soft-reveal 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.utility-audio-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.2rem 0.5rem;
+  border-radius: 0.375rem;
+  border: 1px solid color-mix(in srgb, var(--text) 22%, transparent);
+  background: color-mix(in srgb, var(--bg) 70%, transparent);
+}
+
+.utility-audio-controls.is-muted .utility-volume-slider {
+  opacity: 0.4;
+}
+
+.utility-volume-slider {
+  width: 4.5rem;
+  height: 4px;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.ending-stats-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  padding: 0.75rem 1rem;
+  border-radius: 0.5rem;
+  border: 1px solid color-mix(in srgb, var(--text) 16%, transparent);
+  background: color-mix(in srgb, var(--bg) 72%, rgba(255, 255, 255, 0.03));
+  font-size: 0.75rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+
+.ending-actions-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  padding-top: 0.5rem;
+}
+
+.credits-dialog {
+  max-width: 34rem;
+}
+
+/* Keep fade ending door icons from colliding with action buttons on short screens */
+body[data-ending="fade"] main {
+  padding-bottom: 4.5rem;
+}
+
+/* Responsive & Touch-Friendly Refinements */
+@media (max-width: 639px) {
+  .journal-dialog {
+    padding: 1rem;
+    max-height: 88dvh;
+  }
+
+  .ending-actions-row > button {
+    flex: 1 1 auto;
+    min-height: 44px;
+  }
+}
+
+@media (hover: none), (pointer: coarse) {
+  .explore-object-btn,
+  .dialogue-topic-btn,
+  .puzzle-attempt-btn,
+  .puzzle-decision-btn,
+  .recon-node-btn,
+  .journal-tab,
+  [data-utility-bar="true"] button {
+    min-height: 42px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .panel-reveal,
+  .cave-title-shell,
+  .cave-title-kicker,
+  .cave-title-heading,
+  .cave-title-epigraph,
+  .cave-title-tagline,
+  .cave-title-pillars,
+  .cave-title-actions,
+  .cave-title-secondary-actions {
+    animation: none;
+  }
+}
+
+body[data-reduced-motion="true"] .panel-reveal,
+body[data-reduced-motion="true"] .cave-title-shell,
+body[data-reduced-motion="true"] .cave-title-kicker,
+body[data-reduced-motion="true"] .cave-title-heading,
+body[data-reduced-motion="true"] .cave-title-epigraph,
+body[data-reduced-motion="true"] .cave-title-tagline,
+body[data-reduced-motion="true"] .cave-title-pillars,
+body[data-reduced-motion="true"] .cave-title-actions,
+body[data-reduced-motion="true"] .cave-title-secondary-actions {
+  animation: none;
+}

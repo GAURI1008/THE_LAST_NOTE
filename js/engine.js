@@ -300,20 +300,42 @@ function sanitizeDialogueHistory(raw) {
 
 function hydrateState(saved) {
   const base = createInitialState();
+  const validSettingIds = new Set(SETTINGS.map(s => s.id));
   const savedMemories = new Map(
     Array.isArray(saved.memories) ? saved.memories.map(m => [m.id, Boolean(m.spent)]) : []
   );
-  const completed = Array.isArray(saved.completed) ? saved.completed.filter(id => typeof id === "string") : [];
+  const completed = uniqueStrings(saved.completed).filter(id => validSettingIds.has(id));
+  const rawSetting = typeof saved.currentSetting === "string" && validSettingIds.has(saved.currentSetting)
+    ? saved.currentSetting
+    : null;
+  const settingObj = rawSetting ? SETTINGS.find(s => s.id === rawSetting) ?? null : null;
+  const maxGateIdx = settingObj ? Math.max(0, settingObj.gates.length - 1) : 0;
+  const rawGateIndex = Number.isInteger(saved.gateIndex) && saved.gateIndex >= 0
+    ? Math.min(saved.gateIndex, maxGateIdx)
+    : 0;
+
+  let phase = VALID_PHASES.has(saved.phase) ? saved.phase : "hub";
+  // Guard against a save pointing to a setting phase without a valid setting or an ending phase without an ending.
+  if ((phase === "scene" || phase === "result" || phase === "note") && !settingObj) {
+    phase = "hub";
+  }
+  if (phase === "ending" && (typeof saved.ending !== "string" || !ENDINGS[saved.ending])) {
+    phase = "hub";
+  }
+  if (phase === "final" && completed.length < SETTINGS.length) {
+    phase = "hub";
+  }
+
   const visitedSeed = uniqueStrings([
     ...(Array.isArray(saved.visitedSettings) ? saved.visitedSettings : []),
     ...completed,
-    ...(typeof saved.currentSetting === "string" ? [saved.currentSetting] : [])
-  ]);
+    ...(rawSetting ? [rawSetting] : [])
+  ]).filter(id => validSettingIds.has(id));
 
   return {
     ...base,
     version: STATE_VERSION,
-    phase: VALID_PHASES.has(saved.phase) ? saved.phase : "hub",
+    phase,
     loop: Number.isInteger(saved.loop) && saved.loop >= 1 ? saved.loop : 1,
     memories: base.memories.map(m => ({
       ...m,
@@ -322,13 +344,13 @@ function hydrateState(saved) {
     notes: Array.isArray(saved.notes) ? saved.notes.map(n => String(n)) : [],
     completed,
     fragments: Array.isArray(saved.fragments) ? saved.fragments.filter(f => typeof f === "string") : [],
-    currentSetting: typeof saved.currentSetting === "string" ? saved.currentSetting : null,
-    gateIndex: Number.isInteger(saved.gateIndex) && saved.gateIndex >= 0 ? saved.gateIndex : 0,
+    currentSetting: rawSetting,
+    gateIndex: rawGateIndex,
     lastResult: saved.lastResult === "success" || saved.lastResult === "fail" ? saved.lastResult : null,
     lastText: typeof saved.lastText === "string" ? saved.lastText : "",
     warnedAboutSpending: Boolean(saved.warnedAboutSpending),
     showSpendWarning: Boolean(saved.showSpendWarning),
-    ending: typeof saved.ending === "string" ? saved.ending : null,
+    ending: typeof saved.ending === "string" && ENDINGS[saved.ending] ? saved.ending : null,
     discoveredClues: uniqueStrings(saved.discoveredClues),
     inspectedObjects: uniqueStrings(saved.inspectedObjects),
     selectedObjectId: typeof saved.selectedObjectId === "string" ? saved.selectedObjectId : null,

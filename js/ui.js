@@ -90,13 +90,32 @@ function appendClueHighlightedText(parent, text, memories = []) {
 
 function createLayout() {
   const main = document.createElement("main");
-  main.className = "min-h-screen flex items-center justify-center p-6";
+  main.className = "min-h-screen flex items-center justify-center p-4 sm:p-6";
 
   const card = document.createElement("section");
-  card.className = "max-w-xl w-full space-y-6";
+  card.className = "max-w-xl w-full space-y-5 sm:space-y-6";
 
   main.append(card);
   return { main, card };
+}
+
+function attachModalFocusTrap(dialog) {
+  dialog.addEventListener("keydown", event => {
+    if (event.key !== "Tab") return;
+    const focusables = [...dialog.querySelectorAll(
+      'button:not(:disabled), [href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])'
+    )].filter(el => el.offsetParent !== null);
+    if (focusables.length === 0) return;
+    const first = focusables[0];
+    const last = focusables[focusables.length - 1];
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  });
 }
 
 function createLoopCounterLabel(loop) {
@@ -235,7 +254,16 @@ function createLastNotePanel(noteText, headingText = "Last note") {
 
 export function renderTitle(
   container,
-  { hasSave, reducedMotion, quickSpend = false, onStart, onToggleReducedMotion, onToggleQuickSpend }
+  {
+    hasSave,
+    reducedMotion,
+    quickSpend = false,
+    onStart,
+    onNewGame = null,
+    onOpenCredits = null,
+    onToggleReducedMotion,
+    onToggleQuickSpend
+  }
 ) {
   container.replaceChildren();
 
@@ -246,21 +274,40 @@ export function renderTitle(
 
   const shell = document.createElement("section");
   shell.className = "cave-title-shell";
+  shell.setAttribute("aria-label", "The Last Note title screen");
+
+  const skipTitleReveal = () => {
+    shell.classList.add("is-reveal-skipped");
+  };
+  main.addEventListener("pointerdown", () => {
+    skipTitleReveal();
+    unlockDoorAudio();
+  }, { once: true });
 
   const header = document.createElement("header");
   header.className = "cave-title-kicker";
-  header.textContent = "Interactive Memory Fiction";
+  header.textContent = "Interactive Memory Mystery";
   shell.append(header);
 
   const title = document.createElement("h1");
   title.className = "cave-title-heading";
-  title.textContent = "Last Note";
+  title.textContent = "The Last Note";
   shell.append(title);
+
+  const epigraph = document.createElement("p");
+  epigraph.className = "cave-title-epigraph";
+  epigraph.textContent = "“You have been here before. Only what you write down survives the dark.”";
+  shell.append(epigraph);
 
   const tagline = document.createElement("p");
   tagline.className = "cave-title-tagline";
-  tagline.textContent = "Every loop ends in an 80-character note. Some memories are the price of moving forward.";
+  tagline.textContent = "Four doors hold the night you forgot. Every loop ends in an 80-character note — and some memories are the price of moving forward.";
   shell.append(tagline);
+
+  const pillars = document.createElement("p");
+  pillars.className = "cave-title-pillars";
+  pillars.textContent = "Memory · Sacrifice · Identity · Consequences";
+  shell.append(pillars);
 
   const actions = document.createElement("div");
   actions.className = "cave-title-actions";
@@ -271,6 +318,71 @@ export function renderTitle(
   startBtn.className = "cave-title-start";
   startBtn.textContent = hasSave ? "Continue" : "Start";
   startBtn.addEventListener("click", onStart);
+  actions.append(startBtn);
+
+  if (hasSave && onNewGame) {
+    const newGameBtn = document.createElement("button");
+    newGameBtn.type = "button";
+    newGameBtn.dataset.titleNewGame = "true";
+    newGameBtn.className = "cave-title-toggle";
+    newGameBtn.textContent = "New Game";
+
+    const confirmWrap = document.createElement("span");
+    confirmWrap.className = "hidden items-center gap-2";
+
+    const confirmBtn = document.createElement("button");
+    confirmBtn.type = "button";
+    confirmBtn.dataset.titleConfirmNewGame = "true";
+    confirmBtn.className = "cave-title-toggle";
+    confirmBtn.style.borderColor = "var(--accent)";
+    confirmBtn.textContent = "Confirm reset";
+
+    const cancelBtn = document.createElement("button");
+    cancelBtn.type = "button";
+    cancelBtn.className = "cave-title-toggle";
+    cancelBtn.textContent = "Cancel";
+
+    newGameBtn.addEventListener("click", () => {
+      newGameBtn.classList.add("hidden");
+      confirmWrap.classList.remove("hidden");
+      confirmWrap.classList.add("inline-flex");
+      cancelBtn.focus();
+    });
+
+    cancelBtn.addEventListener("click", () => {
+      confirmWrap.classList.add("hidden");
+      confirmWrap.classList.remove("inline-flex");
+      newGameBtn.classList.remove("hidden");
+      newGameBtn.focus();
+    });
+
+    confirmBtn.addEventListener("click", () => {
+      unlockDoorAudio();
+      onNewGame();
+    });
+
+    confirmWrap.append(confirmBtn, cancelBtn);
+    actions.append(newGameBtn, confirmWrap);
+  }
+
+  const secondary = document.createElement("div");
+  secondary.className = "cave-title-secondary-actions";
+
+  const soundBtn = document.createElement("button");
+  soundBtn.type = "button";
+  soundBtn.dataset.soundToggle = "true";
+  soundBtn.className = "cave-title-toggle";
+  const syncTitleSound = () => {
+    const enabled = isDoorAudioEnabled();
+    soundBtn.setAttribute("aria-pressed", String(enabled));
+    soundBtn.textContent = enabled ? "🔊 Sound: On" : "🔇 Sound: Off";
+  };
+  syncTitleSound();
+  soundBtn.addEventListener("click", () => {
+    unlockDoorAudio();
+    setDoorAudioEnabled(!isDoorAudioEnabled());
+    syncTitleSound();
+  });
 
   const motionBtn = document.createElement("button");
   motionBtn.type = "button";
@@ -290,8 +402,19 @@ export function renderTitle(
     quickSpendBtn.addEventListener("click", onToggleQuickSpend);
   }
 
-  actions.append(startBtn, motionBtn, quickSpendBtn);
-  shell.append(actions);
+  secondary.append(soundBtn, motionBtn, quickSpendBtn);
+
+  if (onOpenCredits) {
+    const creditsBtn = document.createElement("button");
+    creditsBtn.type = "button";
+    creditsBtn.dataset.openCredits = "true";
+    creditsBtn.className = "cave-title-toggle";
+    creditsBtn.textContent = "Credits";
+    creditsBtn.addEventListener("click", onOpenCredits);
+    secondary.append(creditsBtn);
+  }
+
+  shell.append(actions, secondary);
   main.append(shell);
   container.append(main);
 }
@@ -629,7 +752,7 @@ function createExplorationPanel({
 
   if (inspectedDetail) {
     const detail = document.createElement("article");
-    detail.className = "explore-detail-card rounded-lg border p-4 space-y-2.5";
+    detail.className = "explore-detail-card panel-reveal rounded-lg border p-4 space-y-2.5";
     detail.dataset.exploreDetail = inspectedDetail.id;
     detail.setAttribute("aria-live", "polite");
 
@@ -819,7 +942,7 @@ function createDialoguePanel({
 
   if (dialogue.activeReply) {
     const replyBox = document.createElement("div");
-    replyBox.className = "dialogue-reply-box rounded-lg border p-3.5 space-y-2";
+    replyBox.className = "dialogue-reply-box panel-reveal rounded-lg border p-3.5 space-y-2";
     replyBox.dataset.dialogueReply = dialogue.activeReply.topicId;
     replyBox.setAttribute("aria-live", "polite");
 
@@ -984,7 +1107,7 @@ function createPuzzlePanel({
     feedback.setAttribute("aria-live", "polite");
     feedback.dataset.puzzleFeedback = puzzle.feedback.status;
     feedback.className = [
-      "puzzle-feedback text-sm font-story leading-relaxed px-3.5 py-2.5 rounded-lg border",
+      "puzzle-feedback panel-reveal text-sm font-story leading-relaxed px-3.5 py-2.5 rounded-lg border",
       puzzle.feedback.status === "wrong" ? "is-wrong" : "is-solved"
     ].join(" ");
     appendStoryText(feedback, puzzle.feedback.message, memories);
@@ -1317,6 +1440,7 @@ export function renderScene(
 export function renderResult(container, setting, state, onContinue) {
   container.replaceChildren();
   const { main, card } = createLayout();
+  main.classList.add("scene-enter-fade");
 
   const header = document.createElement("header");
   header.className = "text-sm uppercase tracking-wider opacity-75";
@@ -1362,6 +1486,7 @@ export function renderResult(container, setting, state, onContinue) {
 export function renderNote(container, setting, state, previousNote, onSubmit) {
   container.replaceChildren();
   const { main, card } = createLayout();
+  main.classList.add("scene-enter-fade");
 
   const header = document.createElement("header");
   header.className = "flex items-center justify-between text-sm uppercase tracking-wider opacity-75";
@@ -1474,7 +1599,7 @@ export function renderFinal(
     const activeNode = reconstruction.nodes.find(n => n.active) ?? null;
     if (activeNode) {
       const detail = document.createElement("article");
-      detail.className = "recon-detail-card rounded-lg border p-4 space-y-2.5";
+      detail.className = "recon-detail-card panel-reveal rounded-lg border p-4 space-y-2.5";
       detail.dataset.reconDetail = activeNode.id;
       detail.setAttribute("aria-live", "polite");
 
@@ -1561,16 +1686,24 @@ export function renderFinal(
   container.append(main);
 }
 
-export function renderEnding(container, state, onPlayAgain, { consequences = [], endingDetails = null } = {}) {
+export function renderEnding(
+  container,
+  state,
+  onPlayAgain,
+  { consequences = [], endingDetails = null, onReturnTitle = null, onOpenCredits = null } = {}
+) {
   container.replaceChildren();
   const { main, card } = createLayout();
+  main.classList.add("scene-enter-fade");
 
   const endingData = ENDINGS[state.ending] ?? ENDINGS.letgo;
 
   const header = document.createElement("header");
   header.className = "text-sm uppercase tracking-wider opacity-75";
   header.dataset.endingPart = "header";
-  header.textContent = state.ending === "awakening" ? "Secret Ending" : "Ending";
+  header.textContent = (state.ending === "awakening" || state.ending === "secret")
+    ? "Secret Ending"
+    : "Ending";
   card.append(header);
 
   const title = document.createElement("h1");
@@ -1644,13 +1777,60 @@ export function renderEnding(container, state, onPlayAgain, { consequences = [],
     card.append(echoSection);
   }
 
+  if (endingDetails?.stats) {
+    const stats = endingDetails.stats;
+    const statsStrip = document.createElement("div");
+    statsStrip.className = "ending-stats-strip";
+    statsStrip.dataset.endingStats = "true";
+    statsStrip.setAttribute("aria-label", "Journey summary");
+
+    const items = [
+      `Memories kept: ${stats.unspentMemories} / ${stats.totalMemories}`,
+      `Mysteries uncovered: ${stats.resolvedMysteries} / 4`,
+      `Echoes found: ${stats.discoveredFragments}`,
+      `Loops: ${Math.max(1, state.loop - 1)}`
+    ];
+    for (const text of items) {
+      const span = document.createElement("span");
+      span.textContent = text;
+      statsStrip.append(span);
+    }
+    card.append(statsStrip);
+  }
+
+  const actionsRow = document.createElement("div");
+  actionsRow.className = "ending-actions-row";
+  actionsRow.dataset.endingPart = "actions";
+
   const playAgainBtn = document.createElement("button");
   playAgainBtn.type = "button";
-  playAgainBtn.dataset.endingPart = "actions";
-  playAgainBtn.className = "font-display tracking-widest uppercase text-xs px-6 py-3 rounded-sm border border-current/25 hover:border-current/60 transition";
+  playAgainBtn.dataset.endingPlayAgain = "true";
+  playAgainBtn.className = "font-display tracking-widest uppercase text-xs px-6 py-3 rounded border border-current/45 hover:border-current/85 transition";
   playAgainBtn.textContent = "Play again";
   playAgainBtn.addEventListener("click", onPlayAgain);
-  card.append(playAgainBtn);
+  actionsRow.append(playAgainBtn);
+
+  if (onReturnTitle) {
+    const titleBtn = document.createElement("button");
+    titleBtn.type = "button";
+    titleBtn.dataset.endingReturnTitle = "true";
+    titleBtn.className = "font-display tracking-widest uppercase text-xs px-5 py-3 rounded border border-current/25 hover:border-current/65 opacity-85 hover:opacity-100 transition";
+    titleBtn.textContent = "Title screen";
+    titleBtn.addEventListener("click", onReturnTitle);
+    actionsRow.append(titleBtn);
+  }
+
+  if (onOpenCredits) {
+    const creditsBtn = document.createElement("button");
+    creditsBtn.type = "button";
+    creditsBtn.dataset.openCredits = "true";
+    creditsBtn.className = "font-display tracking-widest uppercase text-xs px-5 py-3 rounded border border-current/25 hover:border-current/65 opacity-85 hover:opacity-100 transition";
+    creditsBtn.textContent = "Credits";
+    creditsBtn.addEventListener("click", onOpenCredits);
+    actionsRow.append(creditsBtn);
+  }
+
+  card.append(actionsRow);
 
   container.append(main);
 }
@@ -1685,24 +1865,61 @@ export function renderUtilityBar(
   bar.setAttribute("aria-label", "Game preferences and controls");
   bar.className = "pt-2 flex flex-wrap items-center justify-end gap-2 text-xs";
 
-  // Compact optional audio toggle for non-hub screens (hub has its own header audio controls).
+  // Consistent mute + volume controls for non-hub screens (hub has its own header audio controls).
   if (!container.querySelector("[data-sound-toggle]")) {
+    const audioGroup = document.createElement("div");
+    audioGroup.className = "utility-audio-controls";
+    audioGroup.setAttribute("role", "group");
+    audioGroup.setAttribute("aria-label", "Audio controls");
+
     const soundBtn = document.createElement("button");
     soundBtn.type = "button";
     soundBtn.dataset.soundToggle = "true";
-    soundBtn.className = "px-3 py-1.5 rounded-sm border border-current/25 hover:border-current/70 opacity-80 hover:opacity-100 transition";
-    const syncSoundLabel = () => {
-      const enabled = isDoorAudioEnabled();
+    soundBtn.className = "px-2 py-1 rounded text-xs opacity-85 hover:opacity-100 transition";
+
+    const volumeSlider = document.createElement("input");
+    volumeSlider.type = "range";
+    volumeSlider.className = "utility-volume-slider";
+    volumeSlider.dataset.soundVolume = "true";
+    volumeSlider.min = "0";
+    volumeSlider.max = "100";
+    volumeSlider.step = "5";
+    volumeSlider.setAttribute("aria-label", "Sound volume");
+
+    const syncSoundUI = (enabled, volume) => {
+      const pct = Math.round(volume * 100);
       soundBtn.setAttribute("aria-pressed", String(enabled));
-      soundBtn.textContent = enabled ? "🔊 Sound: On" : "🔇 Sound: Off";
+      soundBtn.setAttribute("aria-label", enabled ? "Mute sound" : "Unmute sound");
+      soundBtn.textContent = enabled ? "🔊 Sound" : "🔇 Muted";
+      volumeSlider.value = String(enabled ? pct : 0);
+      volumeSlider.setAttribute("aria-valuetext", enabled ? `${pct}%` : "Muted");
+      audioGroup.classList.toggle("is-muted", !enabled);
     };
-    syncSoundLabel();
+
+    syncSoundUI(isDoorAudioEnabled(), getAudioVolume());
+
     soundBtn.addEventListener("click", () => {
       unlockDoorAudio();
-      setDoorAudioEnabled(!isDoorAudioEnabled());
-      syncSoundLabel();
+      const next = setDoorAudioEnabled(!isDoorAudioEnabled());
+      if (next && getAudioVolume() === 0) {
+        setAudioVolume(0.45);
+      }
+      syncSoundUI(next, getAudioVolume());
     });
-    bar.append(soundBtn);
+
+    volumeSlider.addEventListener("input", () => {
+      unlockDoorAudio();
+      const raw = Number(volumeSlider.value) / 100;
+      const clamped = setAudioVolume(raw);
+      const shouldEnable = clamped > 0;
+      if (isDoorAudioEnabled() !== shouldEnable) {
+        setDoorAudioEnabled(shouldEnable);
+      }
+      syncSoundUI(isDoorAudioEnabled(), clamped);
+    });
+
+    audioGroup.append(soundBtn, volumeSlider);
+    bar.append(audioGroup);
   }
 
   if (onOpenJournal) {
@@ -1710,7 +1927,7 @@ export function renderUtilityBar(
     journalBtn.type = "button";
     journalBtn.dataset.openJournal = "true";
     journalBtn.setAttribute("aria-keyshortcuts", "j");
-    journalBtn.className = "journal-trigger-btn px-3 py-1.5 rounded-sm border transition font-medium";
+    journalBtn.className = "journal-trigger-btn px-3 py-1.5 rounded border transition font-medium";
     journalBtn.textContent = journalClueCount > 0
       ? `Journal (${journalClueCount})`
       : "Journal";
@@ -1723,7 +1940,7 @@ export function renderUtilityBar(
     motionBtn.type = "button";
     motionBtn.dataset.reducedMotionToggle = "true";
     motionBtn.setAttribute("aria-pressed", String(reducedMotion));
-    motionBtn.className = "px-3 py-1.5 rounded-sm border border-current/25 hover:border-current/70 opacity-80 hover:opacity-100 transition";
+    motionBtn.className = "px-3 py-1.5 rounded border border-current/25 hover:border-current/70 opacity-80 hover:opacity-100 transition";
     motionBtn.textContent = `Reduced motion: ${reducedMotion ? "On" : "Off"}`;
     motionBtn.addEventListener("click", onToggleReducedMotion);
     bar.append(motionBtn);
@@ -1734,7 +1951,7 @@ export function renderUtilityBar(
     quickSpendBtn.type = "button";
     quickSpendBtn.dataset.quickSpendToggle = "true";
     quickSpendBtn.setAttribute("aria-pressed", String(quickSpend));
-    quickSpendBtn.className = "px-3 py-1.5 rounded-sm border border-current/25 hover:border-current/70 opacity-80 hover:opacity-100 transition";
+    quickSpendBtn.className = "px-3 py-1.5 rounded border border-current/25 hover:border-current/70 opacity-80 hover:opacity-100 transition";
     quickSpendBtn.textContent = `Quick spend: ${quickSpend ? "On" : "Off"}`;
     quickSpendBtn.addEventListener("click", onToggleQuickSpend);
     bar.append(quickSpendBtn);
@@ -2200,6 +2417,134 @@ export function renderJournalModal(
   }
 
   dialog.append(body);
+  attachModalFocusTrap(dialog);
+
+  tabBar.addEventListener("keydown", event => {
+    const tabIds = tabs.map(t => t.id);
+    const currentIdx = tabIds.indexOf(activeTab);
+    if (currentIdx === -1) return;
+    let nextIdx = null;
+    if (event.key === "ArrowRight") nextIdx = (currentIdx + 1) % tabIds.length;
+    else if (event.key === "ArrowLeft") nextIdx = (currentIdx - 1 + tabIds.length) % tabIds.length;
+    else if (event.key === "Home") nextIdx = 0;
+    else if (event.key === "End") nextIdx = tabIds.length - 1;
+    if (nextIdx !== null && onSelectTab) {
+      event.preventDefault();
+      onSelectTab(tabIds[nextIdx]);
+    }
+  });
+
+  backdrop.append(dialog);
+  container.append(backdrop);
+}
+
+export function renderCreditsModal(container, { onClose } = {}) {
+  const backdrop = document.createElement("div");
+  backdrop.className = "journal-backdrop";
+  backdrop.dataset.creditsModal = "true";
+  backdrop.addEventListener("click", event => {
+    if (event.target === backdrop && onClose) {
+      onClose();
+    }
+  });
+
+  const dialog = document.createElement("section");
+  dialog.className = "journal-dialog credits-dialog panel-reveal";
+  dialog.setAttribute("role", "dialog");
+  dialog.setAttribute("aria-modal", "true");
+  dialog.setAttribute("aria-labelledby", "credits-modal-title");
+
+  const header = document.createElement("header");
+  header.className = "flex items-start justify-between gap-4 border-b border-current/15 pb-3";
+
+  const titleGroup = document.createElement("div");
+  titleGroup.className = "space-y-0.5";
+
+  const title = document.createElement("h2");
+  title.id = "credits-modal-title";
+  title.className = "font-display text-lg tracking-widest uppercase";
+  title.textContent = "The Last Note";
+
+  const subtitle = document.createElement("p");
+  subtitle.className = "text-xs uppercase tracking-widest opacity-65";
+  subtitle.textContent = "Memory · Sacrifice · Identity · Consequences";
+
+  titleGroup.append(title, subtitle);
+
+  const closeBtn = document.createElement("button");
+  closeBtn.type = "button";
+  closeBtn.dataset.closeCredits = "true";
+  closeBtn.className = "px-3 py-1.5 rounded border border-current/30 hover:border-current/75 text-xs uppercase tracking-wider transition";
+  closeBtn.setAttribute("aria-label", "Close Credits");
+  closeBtn.textContent = "Close";
+  if (onClose) {
+    closeBtn.addEventListener("click", onClose);
+  }
+
+  header.append(titleGroup, closeBtn);
+  dialog.append(header);
+
+  const body = document.createElement("div");
+  body.className = "journal-body pt-4 space-y-4 text-sm";
+
+  const about = document.createElement("p");
+  about.className = "font-story text-lg leading-relaxed opacity-90";
+  about.textContent = "An interactive mystery about what we choose to hold onto, what we trade away to survive the dark, and the notes we leave for ourselves when memory fails.";
+  body.append(about);
+
+  const sections = [
+    {
+      heading: "Design, Story & Engineering",
+      items: [
+        "Created as an original interactive narrative experience in HTML, CSS, and vanilla ES Modules.",
+        "Environmental artwork, ancient doorway SVGs, memory-reactive effects, and procedural Web Audio soundscapes crafted specifically for The Last Note."
+      ]
+    },
+    {
+      heading: "Third-Party Assets & Libraries",
+      items: [
+        "Typography: Cinzel, Cormorant Garamond, and Caveat served via Google Fonts (SIL Open Font License 1.1).",
+        "Utility Styling: Tailwind CSS (MIT License).",
+        "Audio: Original bundled WAV ambience loops and procedural Web Audio API synthesis."
+      ]
+    },
+    {
+      heading: "Accessibility & Controls",
+      items: [
+        "Keyboard shortcuts: 1–4 for choices and doors, Arrow keys to navigate, J for Investigation Journal, Esc to close panels.",
+        "Supports Reduced Motion, Quick Spend mode, screen-reader live announcements, and full audio mute/volume controls."
+      ]
+    }
+  ];
+
+  for (const sec of sections) {
+    const block = document.createElement("section");
+    block.className = "space-y-1.5 border-t border-current/15 pt-3";
+
+    const h3 = document.createElement("h3");
+    h3.className = "font-display text-xs uppercase tracking-widest";
+    h3.style.color = "var(--accent)";
+    h3.textContent = sec.heading;
+    block.append(h3);
+
+    const list = document.createElement("ul");
+    list.className = "space-y-1 opacity-85 leading-relaxed";
+    for (const line of sec.items) {
+      const li = document.createElement("li");
+      li.textContent = line;
+      list.append(li);
+    }
+    block.append(list);
+    body.append(block);
+  }
+
+  const closing = document.createElement("p");
+  closing.className = "font-story italic text-base opacity-75 border-t border-current/15 pt-3 text-center";
+  closing.textContent = "Thank you for remembering.";
+  body.append(closing);
+
+  dialog.append(body);
+  attachModalFocusTrap(dialog);
   backdrop.append(dialog);
   container.append(backdrop);
 }

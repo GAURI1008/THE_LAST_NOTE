@@ -1,11 +1,13 @@
 import { EFFECTS, SETTINGS } from "./config.js";
 import { renderDebugPanel } from "./debug.js";
 import { captureCardSnapshot, clearAshBurst, playAshBurst } from "./effects/ashBurst.js";
-import { clearCandleCounter, renderCandleCounter } from "./effects/candles.js";
+import { clearCandleCounter, renderCandleCounter, resetCandleCounter } from "./effects/candles.js";
 import { clearCandlelight, renderCandlelight } from "./effects/candlelight.js";
 import {
+  playEndingChord,
   playFragmentAudioCue,
   playMemoryShiftChime,
+  playUiInteractionSound,
   startSceneAmbience,
   stopCaveAmbience,
   stopDoorAmbience,
@@ -22,7 +24,7 @@ import {
   resetHubOpeningSequence
 } from "./hub.js";
 import { cancelActiveHold, cancelKeyboardHold, startKeyboardHold } from "./effects/holdToSpend.js";
-import { captureNoteSnapshot, playSealAnimation } from "./effects/sealAnimation.js";
+import { captureNoteSnapshot, clearSealAnimation, playSealAnimation } from "./effects/sealAnimation.js";
 import {
   attemptPuzzle,
   chooseDialogueTopic,
@@ -64,6 +66,7 @@ import {
   announceToScreenReader,
   applyColourDrain,
   prefersReducedMotion,
+  renderCreditsModal,
   renderEnding,
   renderFinal,
   renderHub,
@@ -131,6 +134,8 @@ let hasSave = false;
 let lastKnownFinalUnlocked = false;
 let journalOpen = false;
 let journalTab = "clues";
+let creditsOpen = false;
+let lastEndingPlayed = null;
 
 function handleInspectObject(objectId) {
   unlockDoorAudio();
@@ -139,7 +144,10 @@ function handleInspectObject(objectId) {
   render();
   const announcements = [];
   if (result.newlyDiscoveredClue) {
+    playUiInteractionSound("clue");
     announcements.push(`Clue discovered: ${result.newlyDiscoveredClue.title}. Added to Investigation Journal.`);
+  } else if (!result.newlyDiscoveredFragment) {
+    playUiInteractionSound("inspect");
   }
   if (result.newlyDiscoveredFragment) {
     playFragmentAudioCue(result.newlyDiscoveredFragment.kind, {
@@ -157,6 +165,7 @@ function handleChooseDialogueTopic(topicId) {
   unlockDoorAudio();
   const result = chooseDialogueTopic(topicId);
   if (!result.ok) return;
+  playUiInteractionSound("dialogue");
   render();
   announceToScreenReader(`${result.speakerName} responds. ${result.insight || ""}`.trim());
   app.querySelector(`[data-dialogue-topic="${topicId}"]`)?.focus();
@@ -181,8 +190,10 @@ function handleCloseInspection() {
 }
 
 function handleAttemptPuzzle(attemptId) {
+  unlockDoorAudio();
   const result = attemptPuzzle(attemptId);
   if (!result.ok) return;
+  playUiInteractionSound(result.solved ? "puzzleSolved" : "puzzleWrong");
   render();
   announceToScreenReader(
     result.solved
@@ -197,18 +208,45 @@ function handleAttemptPuzzle(attemptId) {
 }
 
 function handleMakePuzzleDecision(optionId) {
+  unlockDoorAudio();
   const result = makePuzzleDecision(optionId);
   if (!result.ok) return;
+  playUiInteractionSound("clue");
   render();
   announceToScreenReader(`Choice recorded. ${result.summary}`);
   app.querySelector("[data-puzzle-panel]")?.focus?.();
+}
+
+function handleOpenCredits() {
+  creditsOpen = true;
+  render();
+  app.querySelector('[data-close-credits="true"]')?.focus();
+}
+
+function handleCloseCredits() {
+  if (!creditsOpen) return;
+  creditsOpen = false;
+  render();
+  app.querySelector('[data-open-credits="true"]')?.focus();
+}
+
+function handleReturnToTitle() {
+  cancelDoorTransition();
+  cancelHubOpeningSequence();
+  clearAshBurst();
+  clearSealAnimation();
+  creditsOpen = false;
+  journalOpen = false;
+  hasSave = getState().phase !== "ending";
+  showTitle = true;
+  render();
 }
 
 function handleOpenJournal(tab = journalTab) {
   journalTab = tab;
   journalOpen = true;
   render();
-  app.querySelector('[data-close-journal="true"]')?.focus();
+  app.querySelector(`[data-journal-tab="${journalTab}"]`)?.focus();
 }
 
 function handleCloseJournal() {
@@ -268,7 +306,9 @@ function handleContinue() {
 }
 
 function handleSealNote(text) {
+  unlockDoorAudio();
   const snapshot = EFFECTS.sealAnimation ? captureNoteSnapshot(app, text) : null;
+  playUiInteractionSound("noteSeal");
   submitNote(text);
   render();
   if (EFFECTS.sealAnimation && snapshot) {
@@ -283,6 +323,10 @@ function handleChooseEnding(finalChoice) {
 
 function handleStartFromTitle() {
   unlockDoorAudio();
+  if (getState().phase === "ending") {
+    handlePlayAgain();
+    return;
+  }
   showTitle = false;
   render();
 }
@@ -313,10 +357,14 @@ function handlePlayAgain() {
   resetFinalUnlockSequence();
   resetHubOpeningSequence();
   clearAshBurst();
+  clearSealAnimation();
+  resetCandleCounter();
   startNewGame();
   hasSave = false;
   showTitle = false;
   journalOpen = false;
+  creditsOpen = false;
+  lastEndingPlayed = null;
   journalTab = "clues";
   render();
 }
@@ -367,6 +415,12 @@ function renderExtras() {
     });
   }
 
+  if (creditsOpen) {
+    renderCreditsModal(app, {
+      onClose: handleCloseCredits
+    });
+  }
+
   if (isDebugMode) {
     renderDebugPanel(app, state, {
       onSpendAll: handleDebugSpendAll,
@@ -379,7 +433,17 @@ function renderExtras() {
 }
 
 function handleGlobalKeydown(event) {
-  if (showTitle || event.ctrlKey || event.metaKey || event.altKey) return;
+  if (event.ctrlKey || event.metaKey || event.altKey) return;
+
+  if (creditsOpen) {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      handleCloseCredits();
+    }
+    return;
+  }
+
+  if (showTitle) return;
 
   if (journalOpen) {
     if (event.key === "Escape") {
@@ -394,6 +458,14 @@ function handleGlobalKeydown(event) {
     return;
   }
 
+  if (event.key === "Escape") {
+    if (getState().selectedObjectId) {
+      event.preventDefault();
+      handleCloseInspection();
+      return;
+    }
+  }
+
   if (event.key === "j" || event.key === "J") {
     event.preventDefault();
     if (!event.repeat) {
@@ -403,6 +475,11 @@ function handleGlobalKeydown(event) {
   }
 
   const state = getState();
+  if (state.phase === "result" && event.key === "Enter" && tagName !== "BUTTON") {
+    event.preventDefault();
+    handleContinue();
+    return;
+  }
   if (state.phase === "scene" || state.phase === "final") {
     if (event.key >= "1" && event.key <= "4") {
       const choiceBtn = app.querySelector(`[data-choice-index="${event.key}"]`);
@@ -521,11 +598,13 @@ function render() {
     stopCaveAmbience();
   }
 
-  if (!showTitle && state.phase === "scene" && setting) {
+  if (!showTitle && (state.phase === "scene" || state.phase === "result" || state.phase === "note") && setting) {
     const spentRatio = state.memories.length > 0
       ? state.memories.filter(m => m.spent).length / state.memories.length
       : 0;
     startSceneAmbience(setting.theme, { memoryLossRatio: spentRatio });
+  } else if (!showTitle && state.phase === "final") {
+    startSceneAmbience("final", { memoryLossRatio: 0.25 });
   } else {
     stopSceneAmbience();
   }
@@ -537,9 +616,14 @@ function render() {
       reducedMotion,
       quickSpend,
       onStart: handleStartFromTitle,
+      onNewGame: handlePlayAgain,
+      onOpenCredits: handleOpenCredits,
       onToggleReducedMotion: handleToggleReducedMotion,
       onToggleQuickSpend: handleToggleQuickSpend
     });
+    if (creditsOpen) {
+      renderCreditsModal(app, { onClose: handleCloseCredits });
+    }
     return;
   }
 
@@ -571,8 +655,14 @@ function render() {
   } else if (state.phase === "ending") {
     renderEnding(app, state, handlePlayAgain, {
       consequences: getEndingConsequences(),
-      endingDetails: getEndingDetails()
+      endingDetails: getEndingDetails(),
+      onReturnTitle: handleReturnToTitle,
+      onOpenCredits: handleOpenCredits
     });
+    if (lastEndingPlayed !== state.ending) {
+      lastEndingPlayed = state.ending;
+      playEndingChord(state.ending);
+    }
   } else {
     const gate = getCurrentGate();
     const choices = getGateChoices();

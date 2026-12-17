@@ -116,3 +116,8 @@ export function clearCandleCounter() {
   document.body.classList.remove("has-candle-bar");
   document.getElementById(LAYER_ID)?.remove();
 }
+
+export function resetCandleCounter() {
+  lastKnownLoop = null;
+  clearCandleCounter();
+}
