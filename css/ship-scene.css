@@ -1,0 +1,509 @@
+/* Ship Vertical Slice — Cinematic Layered Environment, Hotspots & Close-Up Artifacts */
+
+body[data-theme="ship"] {
+  --bg: #07111b;
+  --ship-surface: rgba(11, 24, 36, 0.84);
+  --ship-brass: #c5a264;
+  --ship-mist: #7ca2b5;
+  --ship-rust: #b85a50;
+}
+
+.ship-scene-shell {
+  max-width: 56rem;
+  width: 100%;
+  margin: 0 auto;
+}
+
+.ship-stage-shell {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.ship-stage-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0 0.15rem;
+}
+
+.ship-stage-viewport {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  min-height: 240px;
+  max-height: 520px;
+  border-radius: 0.65rem;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--ship-brass, #c5a264) 28%, transparent);
+  background: #060f18;
+  box-shadow: 0 22px 54px rgba(0, 0, 0, 0.58);
+}
+
+.ship-art-layer,
+.ship-weather-layer,
+.ship-vignette-layer,
+.ship-hotspot-layer {
+  position: absolute;
+  inset: 0;
+}
+
+.ship-scene-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+/* Subtle organic ocean & weather animations */
+.ship-weather-layer {
+  pointer-events: none;
+  background-image:
+    repeating-linear-gradient(
+      108deg,
+      transparent 0 28px,
+      rgba(176, 206, 224, 0.065) 28px 29px,
+      transparent 29px 64px
+    );
+  background-size: 160px 160px;
+  animation: ship-rain-fall 1.45s linear infinite;
+  opacity: 0.85;
+}
+
+.ship-stage-viewport[data-room-mood="hollow"] .ship-weather-layer {
+  animation: none;
+  opacity: 0.25;
+}
+
+.ship-stage-viewport[data-room-mood="faded"] .ship-scene-svg {
+  filter: saturate(0.58) contrast(0.95);
+}
+
+.ship-vignette-layer {
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 75% 70% at 50% 42%, transparent 42%, rgba(4, 10, 16, 0.72) 100%),
+    linear-gradient(to top, rgba(4, 10, 16, 0.92) 0%, rgba(4, 10, 16, 0.35) 22%, transparent 45%);
+}
+
+.ship-hull-tilt {
+  transform-origin: 50% 60%;
+  animation: ship-hull-sway 9s ease-in-out infinite;
+}
+
+.ship-lamp-sway {
+  transform-origin: 480px 0px;
+  animation: ship-pendulum 5.2s ease-in-out infinite;
+}
+
+.ship-rope-sway {
+  transform-origin: 342px 82px;
+  animation: ship-pendulum 6.4s ease-in-out infinite;
+}
+
+.ship-beam-sweep {
+  transform-origin: 92px 120px;
+  animation: ship-beam-pan 11s ease-in-out infinite;
+}
+
+.ship-intercom-led {
+  animation: ship-led-blink 2.2s ease-in-out infinite;
+}
+
+.ship-distant-lantern {
+  animation: ship-bob 4.5s ease-in-out infinite;
+}
+
+.ship-water-ripples {
+  animation: ship-ripple-drift 6.5s ease-in-out infinite;
+}
+
+@keyframes ship-rain-fall {
+  from {
+    background-position: 0 0;
+  }
+  to {
+    background-position: -48px 160px;
+  }
+}
+
+@keyframes ship-hull-sway {
+  0%, 100% {
+    transform: rotate(-0.55deg);
+  }
+  50% {
+    transform: rotate(0.65deg);
+  }
+}
+
+@keyframes ship-pendulum {
+  0%, 100% {
+    transform: rotate(-2.2deg);
+  }
+  50% {
+    transform: rotate(2.4deg);
+  }
+}
+
+@keyframes ship-beam-pan {
+  0%, 100% {
+    transform: rotate(-3deg);
+    opacity: 0.7;
+  }
+  50% {
+    transform: rotate(4deg);
+    opacity: 1;
+  }
+}
+
+@keyframes ship-led-blink {
+  0%, 100% {
+    opacity: 0.95;
+  }
+  50% {
+    opacity: 0.25;
+  }
+}
+
+@keyframes ship-bob {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-3px);
+  }
+}
+
+@keyframes ship-ripple-drift {
+  0%, 100% {
+    transform: translateX(0);
+  }
+  50% {
+    transform: translateX(8px);
+  }
+}
+
+/* Interactive Environmental Hotspots */
+.ship-hotspot-pin {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: 34px;
+  height: 34px;
+  border-radius: 9999px;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  z-index: 4;
+}
+
+.ship-hotspot-ring {
+  position: absolute;
+  inset: 2px;
+  border-radius: 9999px;
+  border: 1.5px solid color-mix(in srgb, var(--ship-brass, #c5a264) 75%, transparent);
+  background: rgba(8, 19, 30, 0.56);
+  transition: transform 0.22s ease, border-color 0.22s ease, background-color 0.22s ease;
+}
+
+.ship-hotspot-pin.is-unexamined .ship-hotspot-ring::after {
+  content: "";
+  position: absolute;
+  inset: -6px;
+  border-radius: 9999px;
+  border: 1px solid color-mix(in srgb, var(--ship-brass, #c5a264) 55%, transparent);
+  animation: ship-hotspot-pulse 2.6s ease-out infinite;
+}
+
+.ship-hotspot-core {
+  width: 9px;
+  height: 9px;
+  border-radius: 9999px;
+  background: #e9d7b0;
+  position: relative;
+  z-index: 2;
+  transition: transform 0.2s ease, background-color 0.2s ease;
+}
+
+.ship-hotspot-pin.is-inspected .ship-hotspot-core {
+  background: #7ca2b5;
+}
+
+.ship-hotspot-pin.has-new-detail .ship-hotspot-core {
+  background: #e6b468;
+}
+
+.ship-hotspot-pin.is-selected .ship-hotspot-ring {
+  transform: scale(1.18);
+  border-color: #f0d7a2;
+  background: rgba(197, 162, 100, 0.24);
+}
+
+.ship-hotspot-pin:hover .ship-hotspot-ring,
+.ship-hotspot-pin:focus-visible .ship-hotspot-ring {
+  transform: scale(1.14);
+  border-color: #f0d7a2;
+}
+
+.ship-hotspot-label {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 50%;
+  transform: translateX(-50%) translateY(4px);
+  white-space: nowrap;
+  padding: 0.28rem 0.62rem;
+  border-radius: 0.35rem;
+  font-size: 0.72rem;
+  letter-spacing: 0.04em;
+  color: #efe7d4;
+  background: rgba(7, 15, 24, 0.92);
+  border: 1px solid color-mix(in srgb, var(--ship-brass, #c5a264) 45%, transparent);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.18s ease, transform 0.18s ease;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.5);
+}
+
+.ship-hotspot-status {
+  color: var(--ship-brass, #c5a264);
+}
+
+.ship-hotspot-pin:hover .ship-hotspot-label,
+.ship-hotspot-pin:focus-visible .ship-hotspot-label,
+.ship-hotspot-pin.is-selected .ship-hotspot-label {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+@keyframes ship-hotspot-pulse {
+  0% {
+    transform: scale(0.85);
+    opacity: 0.75;
+  }
+  100% {
+    transform: scale(1.45);
+    opacity: 0;
+  }
+}
+
+.ship-stage-atmosphere {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  margin: 0;
+  padding: 0.85rem 1.15rem 0.9rem;
+  font-size: 0.96rem;
+  line-height: 1.45;
+  color: rgba(235, 228, 211, 0.9);
+  pointer-events: none;
+  z-index: 3;
+}
+
+/* Tactile object strip beneath stage */
+.ship-object-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.ship-object-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.42rem 0.78rem;
+  border-radius: 9999px;
+  font-size: 0.78rem;
+  letter-spacing: 0.02em;
+  color: #e6dec8;
+  background: rgba(12, 26, 40, 0.72);
+  border: 1px solid rgba(154, 184, 204, 0.22);
+  transition: border-color 0.2s ease, background-color 0.2s ease;
+}
+
+.ship-object-chip:hover,
+.ship-object-chip:focus-visible {
+  border-color: color-mix(in srgb, var(--ship-brass, #c5a264) 75%, transparent);
+  background: rgba(24, 44, 62, 0.84);
+}
+
+.ship-object-chip.is-selected {
+  border-color: var(--ship-brass, #c5a264);
+  background: rgba(197, 162, 100, 0.16);
+}
+
+.ship-chip-badge {
+  font-size: 0.65rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  opacity: 0.65;
+}
+
+.ship-chip-badge.is-accent {
+  color: var(--ship-brass, #c5a264);
+  opacity: 1;
+}
+
+/* Close-Up Artifact Drawer */
+.ship-closeup-card {
+  border-radius: 0.65rem;
+  border: 1px solid color-mix(in srgb, var(--ship-brass, #c5a264) 40%, transparent);
+  background: linear-gradient(160deg, rgba(12, 25, 38, 0.96), rgba(7, 16, 25, 0.98));
+  padding: 1.15rem;
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.48);
+}
+
+.ship-closeup-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1.1rem;
+}
+
+@media (min-width: 680px) {
+  .ship-closeup-grid {
+    grid-template-columns: 220px 1fr;
+    align-items: start;
+  }
+}
+
+.ship-closeup-visual {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.75rem;
+  border-radius: 0.5rem;
+  background: rgba(5, 12, 20, 0.78);
+  border: 1px solid rgba(197, 162, 100, 0.22);
+}
+
+.closeup-svg {
+  width: 100%;
+  max-width: 210px;
+  height: auto;
+  display: block;
+}
+
+.ship-closeup-subtitle {
+  font-size: 0.68rem;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--text-secondary);
+  text-align: center;
+}
+
+.ship-closeup-tag.is-clue-shift {
+  font-size: 0.64rem;
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
+  padding: 0.16rem 0.48rem;
+  border-radius: 0.25rem;
+  background: rgba(197, 162, 100, 0.2);
+  color: #e6c687;
+}
+
+.ship-closeup-close {
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  padding: 0.28rem 0.65rem;
+  border-radius: 0.35rem;
+  border: 1px solid rgba(230, 222, 200, 0.25);
+  color: #e6dec8;
+  opacity: 0.8;
+  transition: opacity 0.18s ease, border-color 0.18s ease;
+  flex-shrink: 0;
+}
+
+.ship-closeup-close:hover,
+.ship-closeup-close:focus-visible {
+  opacity: 1;
+  border-color: var(--ship-brass, #c5a264);
+}
+
+.ship-action-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0.9rem;
+  border-radius: 0.4rem;
+  font-size: 0.82rem;
+  letter-spacing: 0.03em;
+  color: #f2e8cf;
+  background: rgba(197, 162, 100, 0.14);
+  border: 1px solid color-mix(in srgb, var(--ship-brass, #c5a264) 65%, transparent);
+  transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.ship-action-btn:hover,
+.ship-action-btn:focus-visible {
+  background: rgba(197, 162, 100, 0.24);
+  border-color: #e8c784;
+}
+
+.ship-action-btn.is-completed {
+  background: rgba(124, 162, 181, 0.1);
+  border-color: rgba(124, 162, 181, 0.35);
+  color: #bfd4e0;
+}
+
+.ship-action-result {
+  padding: 0.8rem 0.95rem;
+  border-radius: 0.45rem;
+  background: rgba(6, 15, 24, 0.75);
+  border: 1px solid rgba(124, 162, 181, 0.24);
+}
+
+.ship-handwritten-slip {
+  margin: 0;
+  padding: 0.65rem 0.9rem;
+  border-radius: 0.3rem;
+  background: #dfd5bc;
+  color: #1c1914;
+  font-size: 1.35rem;
+  line-height: 1.25;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+  transform: rotate(-0.5deg);
+}
+
+.ship-photo-caption {
+  color: var(--ship-brass, #c5a264);
+  opacity: 0.9;
+}
+
+.ship-contradiction-note {
+  color: #e4b5a6;
+  border-left: 2px solid var(--ship-rust, #b85a50);
+  padding-left: 0.7rem;
+}
+
+/* Reduced motion overrides */
+@media (prefers-reduced-motion: reduce) {
+  .ship-weather-layer,
+  .ship-hull-tilt,
+  .ship-lamp-sway,
+  .ship-rope-sway,
+  .ship-beam-sweep,
+  .ship-intercom-led,
+  .ship-distant-lantern,
+  .ship-water-ripples,
+  .ship-hotspot-pin.is-unexamined .ship-hotspot-ring::after {
+    animation: none !important;
+  }
+}
+
+body[data-reduced-motion="true"] .ship-weather-layer,
+body[data-reduced-motion="true"] .ship-hull-tilt,
+body[data-reduced-motion="true"] .ship-lamp-sway,
+body[data-reduced-motion="true"] .ship-rope-sway,
+body[data-reduced-motion="true"] .ship-beam-sweep,
+body[data-reduced-motion="true"] .ship-intercom-led,
+body[data-reduced-motion="true"] .ship-distant-lantern,
+body[data-reduced-motion="true"] .ship-water-ripples,
+body[data-reduced-motion="true"] .ship-hotspot-pin.is-unexamined .ship-hotspot-ring::after {
+  animation: none !important;
+}

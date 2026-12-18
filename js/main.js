@@ -32,6 +32,7 @@ import {
   chooseOption,
   closeObjectInspection,
   confirmResult,
+  connectClues,
   consumeStorageWarning,
   debugClearSave,
   debugCompleteCurrentSetting,
@@ -59,6 +60,7 @@ import {
   latestNoteCorrupted,
   loadGame,
   makePuzzleDecision,
+  performObjectAction,
   startNewGame,
   submitNote
 } from "./engine.js";
@@ -134,6 +136,8 @@ let hasSave = false;
 let lastKnownFinalUnlocked = false;
 let journalOpen = false;
 let journalTab = "clues";
+let selectedBoardClues = [];
+let boardConnectionFeedback = null;
 let creditsOpen = false;
 let lastEndingPlayed = null;
 
@@ -187,6 +191,61 @@ function handleInspectReconstructionNode(nodeId) {
 function handleCloseInspection() {
   if (!closeObjectInspection()) return;
   render();
+}
+
+function handlePerformObjectAction(objectId, actionId) {
+  unlockDoorAudio();
+  const result = performObjectAction(objectId, actionId);
+  if (!result.ok) return;
+  render();
+
+  if (result.audioCue === "recording") {
+    playFragmentAudioCue("recording", { memoryAltered: false });
+  } else if (result.audioCue === "paper") {
+    playFragmentAudioCue("letter", { memoryAltered: false });
+  } else if (result.newlyDiscoveredClue) {
+    playUiInteractionSound("clue");
+  } else {
+    playUiInteractionSound("inspect");
+  }
+
+  const parts = [];
+  if (result.resultText) parts.push(result.resultText);
+  if (result.handwritingNote) parts.push(`Note reads: ${result.handwritingNote}`);
+  if (parts.length > 0) {
+    announceToScreenReader(parts.join(" "));
+  }
+  app.querySelector(`[data-object-action="${actionId}"]`)?.focus();
+}
+
+function handleToggleBoardClue(clueId) {
+  boardConnectionFeedback = null;
+  if (selectedBoardClues.includes(clueId)) {
+    selectedBoardClues = selectedBoardClues.filter(id => id !== clueId);
+  } else if (selectedBoardClues.length >= 2) {
+    selectedBoardClues = [selectedBoardClues[1], clueId];
+  } else {
+    selectedBoardClues = [...selectedBoardClues, clueId];
+  }
+  render();
+  app.querySelector(`[data-board-clue="${clueId}"]`)?.focus();
+}
+
+function handleConnectBoardClues(clueIdA, clueIdB) {
+  unlockDoorAudio();
+  const result = connectClues(clueIdA, clueIdB);
+  boardConnectionFeedback = {
+    matched: Boolean(result.matched),
+    message: result.message
+  };
+  if (result.matched) {
+    playUiInteractionSound("clue");
+    selectedBoardClues = [];
+  } else {
+    playUiInteractionSound("puzzleWrong");
+  }
+  render();
+  announceToScreenReader(result.message);
 }
 
 function handleAttemptPuzzle(attemptId) {
@@ -252,12 +311,14 @@ function handleOpenJournal(tab = journalTab) {
 function handleCloseJournal() {
   if (!journalOpen) return;
   journalOpen = false;
+  boardConnectionFeedback = null;
   render();
   app.querySelector('[data-open-journal="true"]')?.focus();
 }
 
 function handleSelectJournalTab(tab) {
   journalTab = tab;
+  boardConnectionFeedback = null;
   render();
   app.querySelector(`[data-journal-tab="${tab}"]`)?.focus();
 }
@@ -366,6 +427,8 @@ function handlePlayAgain() {
   creditsOpen = false;
   lastEndingPlayed = null;
   journalTab = "clues";
+  selectedBoardClues = [];
+  boardConnectionFeedback = null;
   render();
 }
 
@@ -411,7 +474,11 @@ function renderExtras() {
     renderJournalModal(app, getJournalData(), state, {
       activeTab: journalTab,
       onSelectTab: handleSelectJournalTab,
-      onClose: handleCloseJournal
+      onClose: handleCloseJournal,
+      selectedClueIds: selectedBoardClues,
+      onToggleClueSelection: handleToggleBoardClue,
+      onConnectClues: handleConnectBoardClues,
+      connectionFeedback: boardConnectionFeedback
     });
   }
 
@@ -674,6 +741,7 @@ function render() {
         inspectedDetail: getInspectedObjectDetail(),
         onInspectObject: handleInspectObject,
         onCloseInspection: handleCloseInspection,
+        onPerformObjectAction: handlePerformObjectAction,
         dialogue: getCurrentDialogue(),
         onChooseDialogueTopic: handleChooseDialogueTopic,
         puzzle: getCurrentPuzzle(),

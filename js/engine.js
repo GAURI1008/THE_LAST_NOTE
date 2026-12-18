@@ -61,7 +61,9 @@ function createInitialState() {
     discoveredFragments: [],
     visitedSettings: [],
     reconstructionVisited: [],
-    activeReconstructionNodeId: null
+    activeReconstructionNodeId: null,
+    objectInteractions: {},
+    clueConnections: []
   };
 }
 
@@ -198,18 +200,61 @@ function resolveObjectView(object, memories = state.memories) {
   const rawFragment = object.fragmentId ? MEMORY_FRAGMENTS[object.fragmentId] ?? null : null;
   const resolvedFragment = rawFragment ? resolveFragmentView(rawFragment, state) : null;
 
+  // Clue shifts let discovering one clue change how you read another object in the scene.
+  const activeClueShifts = (object.clueShifts ?? []).filter(entry => {
+    if (entry.requiresClueId && !(state.discoveredClues ?? []).includes(entry.requiresClueId)) {
+      return false;
+    }
+    if (entry.condition && !evaluateCondition(entry.condition, state)) {
+      return false;
+    }
+    return true;
+  });
+  const latestClueShift = activeClueShifts[activeClueShifts.length - 1] ?? null;
+
+  const baseDescription = objectShifted && shift.description
+    ? shift.description
+    : (latestClueShift?.description ?? object.description);
+  const baseHiddenInfo = objectShifted && shift.hiddenInfo !== undefined
+    ? shift.hiddenInfo
+    : (latestClueShift?.hiddenInfo ?? object.hiddenInfo ?? "");
+
+  const performedIds = new Set(state.objectInteractions?.[object.id] ?? []);
+  const actions = (object.interactions ?? []).map(action => {
+    const completed = performedIds.has(action.id);
+    const actionShift = action.memoryShift;
+    const actionMemoryAltered = Boolean(actionShift && isMemorySpent(actionShift.cardId, memories));
+    return {
+      id: action.id,
+      label: action.label,
+      doneLabel: action.doneLabel ?? action.label,
+      completed,
+      audioCue: action.audioCue ?? "inspect",
+      resultText: actionMemoryAltered && actionShift.resultText
+        ? actionShift.resultText
+        : (action.resultText ?? ""),
+      handwritingNote: actionMemoryAltered && actionShift.handwritingNote !== undefined
+        ? actionShift.handwritingNote
+        : (action.handwritingNote ?? ""),
+      photoCaption: action.photoCaption ?? "",
+      contradiction: action.contradiction ?? ""
+    };
+  });
+
   return {
     id: object.id,
     name: object.name,
     icon: object.icon,
-    description: objectShifted && shift.description ? shift.description : object.description,
-    hiddenInfo: objectShifted && shift.hiddenInfo !== undefined
-      ? shift.hiddenInfo
-      : (object.hiddenInfo ?? ""),
+    description: baseDescription,
+    hiddenInfo: baseHiddenInfo,
     memoryAltered: objectShifted || Boolean(resolvedClue?.memoryAltered),
+    clueShifted: Boolean(latestClueShift && !objectShifted),
+    clueShiftLabel: latestClueShift?.label ?? "",
     clue: resolvedClue,
     crossLocationNotes: crossNotes,
-    fragment: resolvedFragment
+    fragment: resolvedFragment,
+    closeup: object.closeup ? { ...object.closeup } : null,
+    actions
   };
 }
 
@@ -298,6 +343,19 @@ function sanitizeDialogueHistory(raw) {
   return out;
 }
 
+function sanitizeObjectInteractions(raw) {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
+  const out = {};
+  for (const [objectId, actions] of Object.entries(raw)) {
+    if (typeof objectId !== "string" || objectId.length === 0) continue;
+    const clean = uniqueStrings(actions);
+    if (clean.length > 0) {
+      out[objectId] = clean;
+    }
+  }
+  return out;
+}
+
 function hydrateState(saved) {
   const base = createInitialState();
   const validSettingIds = new Set(SETTINGS.map(s => s.id));
@@ -363,7 +421,9 @@ function hydrateState(saved) {
     discoveredFragments: uniqueStrings(saved.discoveredFragments),
     visitedSettings: visitedSeed,
     reconstructionVisited: uniqueStrings(saved.reconstructionVisited),
-    activeReconstructionNodeId: typeof saved.activeReconstructionNodeId === "string" ? saved.activeReconstructionNodeId : null
+    activeReconstructionNodeId: typeof saved.activeReconstructionNodeId === "string" ? saved.activeReconstructionNodeId : null,
+    objectInteractions: sanitizeObjectInteractions(saved.objectInteractions),
+    clueConnections: uniqueStrings(saved.clueConnections)
   };
 }
 
@@ -758,6 +818,16 @@ export function getCurrentRoom() {
       const hasCrossNote = (obj.crossLocationNotes ?? []).some(entry =>
         evaluateCondition(entry.condition, state)
       );
+      const hasClueShift = (obj.clueShifts ?? []).some(entry => {
+        if (entry.requiresClueId && !(state.discoveredClues ?? []).includes(entry.requiresClueId)) {
+          return false;
+        }
+        return !entry.condition || evaluateCondition(entry.condition, state);
+      });
+      const performedIds = new Set(state.objectInteractions?.[obj.id] ?? []);
+      const totalActions = Array.isArray(obj.interactions) ? obj.interactions.length : 0;
+      const completedActions = (obj.interactions ?? []).filter(a => performedIds.has(a.id)).length;
+
       return {
         id: obj.id,
         name: obj.name,
@@ -768,7 +838,12 @@ export function getCurrentRoom() {
         hasFragment: Boolean(obj.fragmentId),
         fragmentDiscovered: Boolean(obj.fragmentId && state.discoveredFragments.includes(obj.fragmentId)),
         memoryAltered: objShifted,
+        clueShifted: hasClueShift && !objShifted,
         hasCrossLocationNote: hasCrossNote,
+        hasPendingAction: totalActions > completedActions,
+        completedActions,
+        totalActions,
+        hotspot: obj.hotspot ? { ...obj.hotspot } : null,
         selected: state.selectedObjectId === obj.id
       };
     })
@@ -838,6 +913,152 @@ export function closeObjectInspection() {
   state.selectedObjectId = null;
   saveGame();
   return true;
+}
+
+export function performObjectAction(objectId, actionId) {
+  if (state.phase !== "scene" || !objectId || !actionId) {
+    return { ok: false, firstTime: false };
+  }
+  const setting = findCurrentSetting();
+  const gate = getCurrentGate();
+  const room = setting?.exploration?.rooms?.[gate?.id];
+  const rawObject = room?.objects?.find(obj => obj.id === objectId) ?? null;
+  if (!rawObject) {
+    return { ok: false, firstTime: false };
+  }
+  const rawAction = (rawObject.interactions ?? []).find(item => item.id === actionId) ?? null;
+  if (!rawAction) {
+    return { ok: false, firstTime: false };
+  }
+
+  state.selectedObjectId = rawObject.id;
+  if (!state.inspectedObjects.includes(rawObject.id)) {
+    state.inspectedObjects.push(rawObject.id);
+  }
+  if (!state.objectInteractions[rawObject.id]) {
+    state.objectInteractions[rawObject.id] = [];
+  }
+  const firstTime = !state.objectInteractions[rawObject.id].includes(rawAction.id);
+  if (firstTime) {
+    state.objectInteractions[rawObject.id].push(rawAction.id);
+  }
+
+  let newlyDiscoveredClue = null;
+  if (rawObject.clue && !state.discoveredClues.includes(rawObject.clue.id)) {
+    state.discoveredClues.push(rawObject.clue.id);
+    newlyDiscoveredClue = resolveClueView(rawObject.clue, state.memories);
+  }
+
+  let newlyDiscoveredFragment = null;
+  const fragmentId = rawAction.revealsFragmentId ?? rawObject.fragmentId ?? null;
+  if (
+    fragmentId
+    && MEMORY_FRAGMENTS[fragmentId]
+    && !state.discoveredFragments.includes(fragmentId)
+  ) {
+    state.discoveredFragments.push(fragmentId);
+    newlyDiscoveredFragment = resolveFragmentView(MEMORY_FRAGMENTS[fragmentId], state);
+  }
+
+  const actionShift = rawAction.memoryShift;
+  const memoryAltered = Boolean(actionShift && isMemorySpent(actionShift.cardId, state.memories));
+  const resultText = memoryAltered && actionShift.resultText
+    ? actionShift.resultText
+    : (rawAction.resultText ?? "");
+
+  saveGame();
+  return {
+    ok: true,
+    firstTime,
+    objectId: rawObject.id,
+    actionId: rawAction.id,
+    audioCue: rawAction.audioCue ?? "inspect",
+    resultText,
+    handwritingNote: rawAction.handwritingNote ?? "",
+    newlyDiscoveredClue,
+    newlyDiscoveredFragment
+  };
+}
+
+function collectAllClueConnections() {
+  const entries = [];
+  for (const setting of SETTINGS) {
+    const connections = setting.exploration?.connections;
+    if (!Array.isArray(connections)) continue;
+    for (const conn of connections) {
+      if (!conn || !conn.id || !Array.isArray(conn.clueIds) || conn.clueIds.length !== 2) continue;
+      entries.push({
+        ...conn,
+        settingId: setting.id,
+        settingTitle: setting.title,
+        settingIcon: setting.door.icon
+      });
+    }
+  }
+  return entries;
+}
+
+export function connectClues(clueIdA, clueIdB) {
+  if (!clueIdA || !clueIdB || clueIdA === clueIdB) {
+    return {
+      ok: false,
+      matched: false,
+      alreadyConnected: false,
+      connection: null,
+      message: "Choose two different clues to compare."
+    };
+  }
+  const discovered = new Set(state.discoveredClues ?? []);
+  if (!discovered.has(clueIdA) || !discovered.has(clueIdB)) {
+    return {
+      ok: false,
+      matched: false,
+      alreadyConnected: false,
+      connection: null,
+      message: "You can only connect clues you have already uncovered."
+    };
+  }
+
+  const allConnections = collectAllClueConnections();
+  const matched = allConnections.find(conn => {
+    const [first, second] = conn.clueIds;
+    return (first === clueIdA && second === clueIdB) || (first === clueIdB && second === clueIdA);
+  }) ?? null;
+
+  if (!matched) {
+    return {
+      ok: true,
+      matched: false,
+      alreadyConnected: false,
+      connection: null,
+      message: "Those two details don't link cleanly yet—look for a shared number, name, or contradiction."
+    };
+  }
+
+  const alreadyConnected = state.clueConnections.includes(matched.id);
+  if (!alreadyConnected) {
+    state.clueConnections.push(matched.id);
+    saveGame();
+  }
+
+  return {
+    ok: true,
+    matched: true,
+    alreadyConnected,
+    connection: {
+      id: matched.id,
+      title: matched.title,
+      deduction: matched.deduction,
+      question: matched.question ?? "",
+      clueIds: [...matched.clueIds],
+      settingId: matched.settingId,
+      settingTitle: matched.settingTitle,
+      settingIcon: matched.settingIcon
+    },
+    message: alreadyConnected
+      ? "You already pinned this connection in your notebook."
+      : `Connection logged: ${matched.title}`
+  };
 }
 
 export function getDiscoveredClues() {
@@ -1468,6 +1689,20 @@ export function getJournalData() {
   });
 
   const discoveredFragments = getDiscoveredFragments(state);
+  const allConnections = collectAllClueConnections();
+  const connectedSet = new Set(state.clueConnections ?? []);
+  const connections = allConnections
+    .filter(conn => connectedSet.has(conn.id))
+    .map(conn => ({
+      id: conn.id,
+      title: conn.title,
+      deduction: conn.deduction,
+      question: conn.question ?? "",
+      clueIds: [...conn.clueIds],
+      settingId: conn.settingId,
+      settingTitle: conn.settingTitle,
+      settingIcon: conn.settingIcon
+    }));
 
   return {
     clues,
@@ -1478,6 +1713,8 @@ export function getJournalData() {
     puzzles,
     characters,
     fragments: discoveredFragments,
-    totalFragments: Object.keys(MEMORY_FRAGMENTS).length
+    totalFragments: Object.keys(MEMORY_FRAGMENTS).length,
+    connections,
+    totalConnections: allConnections.length
   };
 }
