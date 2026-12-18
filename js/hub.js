@@ -173,12 +173,19 @@ export function startHubOpeningSequence(hubMain, { state, onComplete } = {}) {
     }
   };
 
+  const handleSkipClick = () => {
+    if (hubMain.dataset.openingPhase === "darkness") return;
+    finishIntro();
+  };
+
   skipBtn.addEventListener("click", finishIntro);
+  veil.addEventListener("click", handleSkipClick);
   document.addEventListener("keydown", handleSkipKey);
 
   activeOpeningCleanup = () => {
     finished = true;
     document.removeEventListener("keydown", handleSkipKey);
+    veil.removeEventListener("click", handleSkipClick);
     document.body?.classList.remove("is-hub-opening");
     hubMain.classList.remove("is-opening-intro", "is-opening-control-ready");
     delete hubMain.dataset.openingPhase;
@@ -511,19 +518,36 @@ export function applyCaveMemoryState(hubMain, { memories = [], completedIds = []
  * so listeners are automatically garbage-collected when leaving the Hub.
  */
 export function attachCaveParallax(hubMain) {
+  let pendingRaf = null;
+  let nextPx = "0px";
+  let nextPy = "0px";
+
+  const flush = () => {
+    pendingRaf = null;
+    if (!hubMain.isConnected) return;
+    hubMain.style.setProperty("--px", nextPx);
+    hubMain.style.setProperty("--py", nextPy);
+  };
+
   hubMain.addEventListener("pointermove", event => {
     if (event.pointerType === "touch" || isMotionReduced()) return;
     const rect = hubMain.getBoundingClientRect();
     if (!rect.width || !rect.height) return;
     const normX = (event.clientX - rect.left) / rect.width - 0.5;
     const normY = (event.clientY - rect.top) / rect.height - 0.5;
-    hubMain.style.setProperty("--px", `${(normX * -18).toFixed(2)}px`);
-    hubMain.style.setProperty("--py", `${(normY * -10).toFixed(2)}px`);
-  });
+    nextPx = `${(normX * -18).toFixed(2)}px`;
+    nextPy = `${(normY * -10).toFixed(2)}px`;
+    if (pendingRaf === null) {
+      pendingRaf = requestAnimationFrame(flush);
+    }
+  }, { passive: true });
 
   hubMain.addEventListener("pointerleave", () => {
-    hubMain.style.setProperty("--px", "0px");
-    hubMain.style.setProperty("--py", "0px");
+    nextPx = "0px";
+    nextPy = "0px";
+    if (pendingRaf === null) {
+      pendingRaf = requestAnimationFrame(flush);
+    }
   });
 }
 

@@ -35,7 +35,10 @@ let masterVolume = loadVolumePreference();
 
 let activeDoor = null; // { theme, masterGain, stop() }
 let activeCave = null; // { busGain, stop(), setDucked(bool) }
+let activeScene = null; // { theme, filter, gain, stop() }
 let caveAmbienceDesired = false;
+let desiredScene = null; // { theme, memoryLossRatio }
+let visibilityBound = false;
 
 const decodedBuffers = new Map(); // key -> AudioBuffer | null
 const pendingLoads = new Map(); // key -> Promise<AudioBuffer | null>
@@ -112,6 +115,20 @@ function ensureAudioContext() {
 
   if (audioCtx.state === "suspended") {
     audioCtx.resume().catch(() => {});
+  }
+
+  if (!visibilityBound && typeof document !== "undefined") {
+    visibilityBound = true;
+    document.addEventListener("visibilitychange", () => {
+      if (!audioCtx) return;
+      if (document.hidden) {
+        if (audioCtx.state === "running") {
+          audioCtx.suspend().catch(() => {});
+        }
+      } else if (soundEnabled && hasUserInteracted && audioCtx.state === "suspended") {
+        audioCtx.resume().catch(() => {});
+      }
+    });
   }
 
   return audioCtx;
@@ -566,6 +583,7 @@ export function setDoorAudioEnabled(enabled) {
   saveSoundPreference(soundEnabled);
   if (!soundEnabled) {
     stopDoorAmbience();
+    stopSceneAmbience({ keepDesired: true });
     stopCaveAmbience({ keepDesired: true });
     syncMasterBusGain();
   } else {
@@ -574,6 +592,8 @@ export function setDoorAudioEnabled(enabled) {
     syncMasterBusGain();
     if (caveAmbienceDesired) {
       startCaveAmbience();
+    } else if (desiredScene) {
+      startSceneAmbience(desiredScene.theme, { memoryLossRatio: desiredScene.memoryLossRatio });
     }
   }
   return soundEnabled;
@@ -588,6 +608,8 @@ export function unlockDoorAudio() {
   preloadCoreCaveSounds();
   if (caveAmbienceDesired && !activeCave) {
     startCaveAmbience();
+  } else if (desiredScene && !activeScene) {
+    startSceneAmbience(desiredScene.theme, { memoryLossRatio: desiredScene.memoryLossRatio });
   }
 }
 
@@ -1108,4 +1130,313 @@ export function playFinalUnlockSequenceSound() {
       // Already disconnected.
     }
   }, 4300);
+}
+
+/* ==========================================================================
+   Phase 3: Memory-Reactive Scene Ambience & Fragment Audio Cues
+   ========================================================================== */
+
+export function startSceneAmbience(theme, { memoryLossRatio = 0 } = {}) {
+  const clampedLoss = Math.max(0, Math.min(1, Number(memoryLossRatio) || 0));
+  if (BUILDERS[theme]) {
+    desiredScene = { theme, memoryLossRatio: clampedLoss };
+  }
+  if (!soundEnabled || !hasUserInteracted || !BUILDERS[theme]) return;
+  const targetCutoff = Math.round(1800 - clampedLoss * 1250);
+
+  if (activeScene && activeScene.theme === theme) {
+    try {
+      const ctx = ensureAudioContext();
+      if (ctx) {
+        activeScene.filter.frequency.setTargetAtTime(targetCutoff, ctx.currentTime, 0.35);
+      }
+    } catch {
+      // Ignore filter update errors.
+    }
+    return;
+  }
+
+  stopSceneAmbience({ keepDesired: true });
+  const ctx = ensureAudioContext();
+  if (!ctx || ctx.state !== "running") return;
+
+  const filter = ctx.createBiquadFilter();
+  filter.type = "lowpass";
+  filter.frequency.value = targetCutoff;
+
+  const sceneGain = ctx.createGain();
+  const now = ctx.currentTime;
+  sceneGain.gain.setValueAtTime(0.0001, now);
+  sceneGain.gain.linearRampToValueAtTime(0.16, now + 0.9);
+
+  filter.connect(sceneGain);
+  sceneGain.connect(getMasterOutput(ctx));
+
+  const built = BUILDERS[theme](ctx, filter);
+  let stopped = false;
+
+  activeScene = {
+    theme,
+    filter,
+    gain: sceneGain,
+    stop() {
+      if (stopped) return;
+      stopped = true;
+      (built.timers ?? []).forEach(id => {
+        clearTimeout(id);
+        clearInterval(id);
+      });
+      try {
+        const t = ctx.currentTime;
+        sceneGain.gain.cancelScheduledValues(t);
+        sceneGain.gain.setValueAtTime(Math.max(sceneGain.gain.value, 0.0001), t);
+        sceneGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.35);
+      } catch {
+        // Ignore ramp errors.
+      }
+      setTimeout(() => {
+        (built.nodes ?? []).forEach(node => {
+          try {
+            node.stop();
+          } catch {
+            // Already stopped.
+          }
+          try {
+            node.disconnect();
+          } catch {
+            // Already disconnected.
+          }
+        });
+        try {
+          filter.disconnect();
+          sceneGain.disconnect();
+        } catch {
+          // Already disconnected.
+        }
+      }, 380);
+    }
+  };
+}
+
+export function stopSceneAmbience({ keepDesired = false } = {}) {
+  if (!keepDesired) {
+    desiredScene = null;
+  }
+  if (!activeScene) return;
+  const current = activeScene;
+  activeScene = null;
+  current.stop();
+}
+
+export function playFragmentAudioCue(kind = "recording", { memoryAltered = false } = {}) {
+  if (!soundEnabled || !hasUserInteracted) return;
+  const ctx = ensureAudioContext();
+  if (!ctx || ctx.state !== "running") return;
+
+  const now = ctx.currentTime;
+  const output = getMasterOutput(ctx);
+  const detuneFactor = memoryAltered ? 0.96 : 1;
+
+  const chords = {
+    recording: [293.66, 440.0],
+    letter: [261.63, 329.63, 392.0],
+    flashback: [220.0, 277.18, 329.63, 440.0]
+  };
+  const notes = chords[kind] ?? chords.recording;
+
+  const filter = ctx.createBiquadFilter();
+  filter.type = "lowpass";
+  filter.frequency.value = memoryAltered ? 620 : 1450;
+  filter.connect(output);
+
+  notes.forEach((freq, idx) => {
+    const start = now + idx * 0.09;
+    const osc = ctx.createOscillator();
+    osc.type = kind === "recording" ? "triangle" : "sine";
+    osc.frequency.setValueAtTime(freq * detuneFactor, start);
+
+    const env = ctx.createGain();
+    env.gain.setValueAtTime(0.0001, start);
+    env.gain.linearRampToValueAtTime(0.075, start + 0.08);
+    env.gain.exponentialRampToValueAtTime(0.0001, start + 1.1);
+
+    osc.connect(env);
+    env.connect(filter);
+    osc.start(start);
+    osc.stop(start + 1.15);
+  });
+}
+
+export function playMemoryShiftChime() {
+  if (!soundEnabled || !hasUserInteracted) return;
+  const ctx = ensureAudioContext();
+  if (!ctx || ctx.state !== "running") return;
+
+  const now = ctx.currentTime;
+  const osc = ctx.createOscillator();
+  osc.type = "sine";
+  osc.frequency.setValueAtTime(196, now);
+  osc.frequency.exponentialRampToValueAtTime(146.83, now + 0.8);
+
+  const env = ctx.createGain();
+  env.gain.setValueAtTime(0.0001, now);
+  env.gain.linearRampToValueAtTime(0.09, now + 0.06);
+  env.gain.exponentialRampToValueAtTime(0.0001, now + 0.95);
+
+  osc.connect(env);
+  env.connect(getMasterOutput(ctx));
+  osc.start(now);
+  osc.stop(now + 1.0);
+}
+
+/* ==========================================================================
+   Phase 4: Subtle UI Interaction Cues & Ending Chords
+   ========================================================================== */
+
+export function playUiInteractionSound(kind = "inspect") {
+  if (!soundEnabled || !hasUserInteracted) return;
+  const ctx = ensureAudioContext();
+  if (!ctx || ctx.state !== "running") return;
+
+  const now = ctx.currentTime;
+  const output = getMasterOutput(ctx);
+
+  if (kind === "clue") {
+    [392.0, 523.25].forEach((freq, idx) => {
+      const start = now + idx * 0.07;
+      const osc = ctx.createOscillator();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(freq, start);
+      const env = ctx.createGain();
+      env.gain.setValueAtTime(0.0001, start);
+      env.gain.linearRampToValueAtTime(0.06, start + 0.02);
+      env.gain.exponentialRampToValueAtTime(0.0001, start + 0.55);
+      osc.connect(env);
+      env.connect(output);
+      osc.start(start);
+      osc.stop(start + 0.6);
+    });
+    return;
+  }
+
+  if (kind === "puzzleSolved") {
+    [293.66, 369.99, 440.0].forEach((freq, idx) => {
+      const start = now + idx * 0.085;
+      const osc = ctx.createOscillator();
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(freq, start);
+      const lp = ctx.createBiquadFilter();
+      lp.type = "lowpass";
+      lp.frequency.value = 1200;
+      const env = ctx.createGain();
+      env.gain.setValueAtTime(0.0001, start);
+      env.gain.linearRampToValueAtTime(0.07, start + 0.03);
+      env.gain.exponentialRampToValueAtTime(0.0001, start + 0.85);
+      osc.connect(lp);
+      lp.connect(env);
+      env.connect(output);
+      osc.start(start);
+      osc.stop(start + 0.9);
+    });
+    return;
+  }
+
+  if (kind === "puzzleWrong") {
+    const osc = ctx.createOscillator();
+    osc.type = "triangle";
+    osc.frequency.setValueAtTime(155, now);
+    osc.frequency.exponentialRampToValueAtTime(118, now + 0.22);
+    const env = ctx.createGain();
+    env.gain.setValueAtTime(0.0001, now);
+    env.gain.linearRampToValueAtTime(0.065, now + 0.015);
+    env.gain.exponentialRampToValueAtTime(0.0001, now + 0.26);
+    osc.connect(env);
+    env.connect(output);
+    osc.start(now);
+    osc.stop(now + 0.28);
+    return;
+  }
+
+  if (kind === "noteSeal") {
+    const osc = ctx.createOscillator();
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(180, now);
+    osc.frequency.exponentialRampToValueAtTime(92, now + 0.16);
+    const env = ctx.createGain();
+    env.gain.setValueAtTime(0.0001, now);
+    env.gain.linearRampToValueAtTime(0.08, now + 0.012);
+    env.gain.exponentialRampToValueAtTime(0.0001, now + 0.22);
+    osc.connect(env);
+    env.connect(output);
+    osc.start(now);
+    osc.stop(now + 0.24);
+    return;
+  }
+
+  if (kind === "dialogue") {
+    const osc = ctx.createOscillator();
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(310, now);
+    osc.frequency.exponentialRampToValueAtTime(340, now + 0.12);
+    const env = ctx.createGain();
+    env.gain.setValueAtTime(0.0001, now);
+    env.gain.linearRampToValueAtTime(0.038, now + 0.015);
+    env.gain.exponentialRampToValueAtTime(0.0001, now + 0.16);
+    osc.connect(env);
+    env.connect(output);
+    osc.start(now);
+    osc.stop(now + 0.18);
+    return;
+  }
+
+  // Default subtle tactile inspection / UI tap.
+  const osc = ctx.createOscillator();
+  osc.type = "sine";
+  osc.frequency.setValueAtTime(420, now);
+  osc.frequency.exponentialRampToValueAtTime(260, now + 0.065);
+  const env = ctx.createGain();
+  env.gain.setValueAtTime(0.0001, now);
+  env.gain.linearRampToValueAtTime(0.036, now + 0.008);
+  env.gain.exponentialRampToValueAtTime(0.0001, now + 0.08);
+  osc.connect(env);
+  env.connect(output);
+  osc.start(now);
+  osc.stop(now + 0.09);
+}
+
+export function playEndingChord(endingId = "keep") {
+  if (!soundEnabled || !hasUserInteracted) return;
+  const ctx = ensureAudioContext();
+  if (!ctx || ctx.state !== "running") return;
+
+  const now = ctx.currentTime;
+  const output = getMasterOutput(ctx);
+  const filter = ctx.createBiquadFilter();
+  filter.type = "lowpass";
+  filter.frequency.value = endingId === "fade" ? 560 : 1280;
+  filter.connect(output);
+
+  const chordMap = {
+    awakening: [220.0, 277.18, 329.63, 440.0, 554.37],
+    secret: [220.0, 293.66, 329.63, 440.0],
+    keep: [220.0, 277.18, 329.63, 440.0],
+    letgo: [293.66, 392.0, 440.0, 587.33],
+    fade: [146.83, 174.61, 220.0]
+  };
+  const freqs = chordMap[endingId] ?? chordMap.keep;
+
+  freqs.forEach((freq, idx) => {
+    const start = now + idx * 0.14;
+    const osc = ctx.createOscillator();
+    osc.type = endingId === "fade" ? "sine" : "triangle";
+    osc.frequency.setValueAtTime(freq, start);
+    const env = ctx.createGain();
+    env.gain.setValueAtTime(0.0001, start);
+    env.gain.linearRampToValueAtTime(0.055, start + 0.45);
+    env.gain.exponentialRampToValueAtTime(0.0001, start + 3.2);
+    osc.connect(env);
+    env.connect(filter);
+    osc.start(start);
+    osc.stop(start + 3.3);
+  });
 }

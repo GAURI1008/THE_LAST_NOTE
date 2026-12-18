@@ -16,6 +16,10 @@ function clearActiveSealLayer() {
   }
 }
 
+export function clearSealAnimation() {
+  clearActiveSealLayer();
+}
+
 /**
  * Captures the note paper's position and theme variables before submitNote/render
  * replaces the Note DOM.

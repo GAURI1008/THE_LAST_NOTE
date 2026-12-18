@@ -64,6 +64,19 @@ export default {
     rooms: {
       "hospital-1": {
         name: "The Silent Ward",
+        atmosphere: "Pale fluorescent light hums over waxed tiles. Somewhere down the corridor, a heart monitor keeps a slow, patient rhythm.",
+        environmentShifts: [
+          {
+            cardId: "song",
+            atmosphere: "The ward feels unnaturally quiet. Even the steady hum of the machines carries no cadence—only sterile static.",
+            visualMood: "hollow"
+          },
+          {
+            cardId: "rain",
+            atmosphere: "Gray light presses against the high ward window with no hint of weather or season outside.",
+            visualMood: "faded"
+          }
+        ],
         objects: [
           {
             id: "hospital-clipboard",
@@ -85,7 +98,8 @@ export default {
                 summary: "Nurse Ella's shift log tracks months of silence beside your bed, with no trace of what used to wake you."
               },
               mysteryId: "mystery-hospital-ward"
-            }
+            },
+            fragmentId: "frag-hospital-memo"
           },
           {
             id: "hospital-clock",
@@ -97,7 +111,13 @@ export default {
               cardId: "rain",
               description: "A round ward clock ticks without moving. The air in the corridor smells only of bleach and dry paper.",
               hiddenInfo: "Gray light presses against the high window. Whatever season it is out there has no scent."
-            }
+            },
+            crossLocationNotes: [
+              {
+                condition: { clueId: "clue-train-map" },
+                text: "Staring at the stuck second hand after seeing the train's looping route map, you recognize the same mercy: time pauses here until you are strong enough to step forward."
+              }
+            ]
           },
           {
             id: "hospital-wristband",
@@ -110,6 +130,14 @@ export default {
       },
       "hospital-2": {
         name: "The Redacted Bedside",
+        atmosphere: "A bedside lamp pools warm light over the hanging chart. Everything in this room looks arranged for someone expected to wake.",
+        environmentShifts: [
+          {
+            cardId: "name",
+            atmosphere: "Every form on the bedside tray reads like a stranger's dossier. You stand beside your own bed without recognizing whose life it holds.",
+            visualMood: "faded"
+          }
+        ],
         objects: [
           {
             id: "hospital-chart",
@@ -150,6 +178,19 @@ export default {
       },
       "hospital-3": {
         name: "The Empty Room",
+        atmosphere: "The telephone rings into the still room, each chime carrying the weight of months spent waiting beside an empty chair.",
+        environmentShifts: [
+          {
+            cardId: "mum",
+            atmosphere: "The telephone rings with a hollow insistence. You know someone is waiting on the line, yet you cannot summon the voice that used to steady you.",
+            visualMood: "hollow"
+          },
+          {
+            cardId: "devface",
+            atmosphere: "A small scarf rests over the visitor's chair, folded with care by hands you can no longer picture.",
+            visualMood: "faded"
+          }
+        ],
         objects: [
           {
             id: "hospital-phone",
@@ -183,7 +224,14 @@ export default {
               cardId: "devface",
               description: "A vinyl chair sits pulled close to the bed, worn smooth by long vigils.",
               hiddenInfo: "A small folded scarf rests over the back, left behind by a visitor you cannot quite picture."
-            }
+            },
+            fragmentId: "frag-hospital-letter",
+            crossLocationNotes: [
+              {
+                condition: { choice: { key: "shipDecision", value: "search_berths" } },
+                text: "Beside the scarf rests the dried lower-berth tag you carried out of the flooding ship—someone dried it carefully so you would find it when you woke."
+              }
+            ]
           }
         ]
       }
@@ -245,6 +293,7 @@ export default {
               label: "Leave the unredacted record on the desk for Ella",
               summary: "You left the verified record in plain sight so Ella could finally connect the call from HOME.",
               consequenceNote: "Ella holds the line open for you in the next room.",
+              trustEffects: { ella: 1 },
               memoryVariant: {
                 cardId: "mum",
                 summary: "You left the verified record in plain sight, trusting whoever waits on the line even without remembering their voice."
@@ -255,6 +304,7 @@ export default {
               label: "Hide the addendum beneath the mattress",
               summary: "You slipped the addendum out of sight to spare whoever is waiting from another fragile hope.",
               consequenceNote: "Your instinct to hide painful records follows you into the Library.",
+              trustEffects: { ella: -1 },
               memoryVariant: {
                 cardId: "name",
                 summary: "You hid the unnamed addendum beneath the mattress, keeping Case 0922 quiet a little longer."
@@ -263,6 +313,69 @@ export default {
           ]
         },
         journalSolvedSummary: "Matched admission 09/22, sea-rescue origin, and Nurse Ella's initials to uncover the unsent discharge addendum."
+      }
+    },
+    dialogues: {
+      "hospital-1": {
+        id: "dialogue-hospital-ella",
+        characterId: "ella",
+        speakerName: "Nurse Ella",
+        icon: "🩺",
+        role: "Night-Shift Ward Nurse",
+        greeting: "Nurse Ella clasps her clipboard to her chest, eyes tired but kind. 'You're moving too fast for someone who just opened their eyes. Ask me what you need to know—slowly.'",
+        memoryShift: {
+          cardId: "song",
+          greeting: "Nurse Ella watches you with quiet concern. 'You didn't even blink when I hummed earlier. Tell me what you still remember before you walk down that hall.'"
+        },
+        crossLocationGreetings: [
+          {
+            condition: { choice: { key: "shipDecision", value: "trust_mara" } },
+            greeting: "Nurse Ella's expression softens as she looks at your coat. 'The coast-guard log mentioned a crimson storm flare—deckhand Mara refused to leave the dock until you were admitted. Are you ready to hear what happened next?'"
+          },
+          {
+            condition: { choice: { key: "shipDecision", value: "search_berths" } },
+            greeting: "Nurse Ella lowers her clipboard, noticing the salt-stiff berth tag in your hand. 'They brought you in hypothermic, clutching a child's coat and a cabin tag. You wouldn't let go even in the ambulance.'"
+          }
+        ],
+        topics: [
+          {
+            id: "ella-why-block",
+            label: "Ask why she tried to keep you from leaving the ward",
+            trustDelta: 1,
+            choiceKey: "ellaBond",
+            choiceValue: "understood_vigil",
+            reply: "'Because every time you woke up too fast, the shock dragged you back under,' Ella says softly. 'I wasn't locking you in. I was trying to keep you here long enough for {{mum:your mother|your family}} to reach the phone.'",
+            memoryShift: {
+              cardId: "mum",
+              reply: "'Because waking up all at once used to pull you back under,' Ella says softly. 'Someone has called this ward every single evening since 09/22, hoping you would stay awake long enough to answer.'"
+            },
+            insight: "Ella kept you in the ward to protect you from slipping back under before you could answer HOME."
+          },
+          {
+            id: "ella-ask-redaction",
+            label: "Question why your name was blacked out on the chart",
+            requiresClueId: "clue-hospital-clipboard",
+            trustDelta: 1,
+            choiceKey: "ellaChartTruth",
+            choiceValue: "questioned_redaction",
+            reply: "Ella looks down at her shift log, a shadow crossing her face. 'That ink wasn't mine. Whenever someone said {{name:Aria|your name}} out loud, your pulse spiked and you pulled away—as if a part of you was crossing your own name out to survive.'",
+            memoryShift: {
+              cardId: "name",
+              reply: "Ella looks down at her shift log. 'We didn't black out your name—every time we spoke it, your monitor spiked and you retreated deeper inside yourself.'"
+            },
+            insight: "The redaction wasn't hospital secrecy—it was your own mind shielding you from the shock of waking."
+          },
+          {
+            id: "ella-mention-mara",
+            label: "Ask if she remembers Mara from the sea rescue",
+            requiresClueId: "clue-ship-lanyard",
+            trustDelta: 1,
+            choiceKey: "ellaMaraLink",
+            choiceValue: "shared_mara",
+            reply: "A genuine, weary smile reaches Ella's eyes. 'Mara? She sat in the waiting room in soaked boots until morning, twisting a brass whistle around her fingers. She told me you were too stubborn to drown.'",
+            insight: "Mara stayed at the hospital in soaked boots until Ella confirmed you had stabilized."
+          }
+        ]
       }
     }
   }

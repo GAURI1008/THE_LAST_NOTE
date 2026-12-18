@@ -64,6 +64,19 @@ export default {
     rooms: {
       "train-1": {
         name: "The Empty Carriage",
+        atmosphere: "Violet dusk glides endlessly past the glass while the rails click a lullaby that never reaches a platform.",
+        environmentShifts: [
+          {
+            cardId: "rain",
+            atmosphere: "The dusk outside slides past dry, motionless glass—no storm, no weather, only an unbroken purple hush.",
+            visualMood: "hollow"
+          },
+          {
+            cardId: "school",
+            atmosphere: "Seat 12 sits polished by old habit, though the memory of why you always chose the window has quietly thinned.",
+            visualMood: "faded"
+          }
+        ],
         objects: [
           {
             id: "train-seat-plaque",
@@ -100,12 +113,32 @@ export default {
             name: "Unpunched Paper Ticket",
             icon: "🎫",
             description: "The stiff card in your palm is blank where the station name should be printed.",
-            hiddenInfo: "Only the return stub is stamped: 'Valid until you decide to step off.'"
+            hiddenInfo: "Only the return stub is stamped: 'Valid until you decide to step off.'",
+            fragmentId: "frag-train-announcement",
+            crossLocationNotes: [
+              {
+                condition: { visitedSetting: "library" },
+                text: "After the Library, the blank destination line feels familiar: it is written in the same quiet restraint as the Keeper's ledger, waiting for you to name where you belong."
+              }
+            ]
           }
         ]
       },
       "train-2": {
         name: "The Passenger Compartment",
+        atmosphere: "Soft violet light pools across velvet seats. Lina sits by the window as if she has kept this compartment warm for you for years.",
+        environmentShifts: [
+          {
+            cardId: "mum",
+            atmosphere: "The compartment feels cooler and quieter; Lina's gentle smile lingers, though you can no longer recall whose warmth it echoes.",
+            visualMood: "faded"
+          },
+          {
+            cardId: "song",
+            atmosphere: "The clack of the wheels sounds flat and mechanical without the melody that used to ride beneath it.",
+            visualMood: "hollow"
+          }
+        ],
         objects: [
           {
             id: "train-door-carving",
@@ -140,12 +173,31 @@ export default {
               title: "Looping Route Diagram",
               summary: "The carriage route map has no final terminus—the train circles endlessly until the rider chooses a destination.",
               mysteryId: "mystery-train-destination"
-            }
+            },
+            crossLocationNotes: [
+              {
+                condition: { clueId: "clue-ship-manifest" },
+                text: "Looking closely at the four unnamed stops on the loop, you trace your own crossing: the sea, the ward, the stacks, and this dusk carriage."
+              }
+            ]
           }
         ]
       },
       "train-3": {
         name: "The Last Carriage",
+        atmosphere: "A narrow door with no handle trembles softly with warm light and a familiar hum just beyond the frosted glass.",
+        environmentShifts: [
+          {
+            cardId: "devface",
+            atmosphere: "Warm light leaks around the handleless door, yet you can no longer picture whose breath misted the glass on the other side.",
+            visualMood: "faded"
+          },
+          {
+            cardId: "song",
+            atmosphere: "Behind the timber, a faint vibration pulses without melody—a rhythm asking you to hold on even after the tune is gone.",
+            visualMood: "hollow"
+          }
+        ],
         objects: [
           {
             id: "train-misted-glass",
@@ -174,7 +226,8 @@ export default {
             name: "Overhead Luggage Rack",
             icon: "🧳",
             description: "Empty brass netting sways with the rhythm of the rails.",
-            hiddenInfo: "You boarded with nothing except what you refused to leave behind."
+            hiddenInfo: "You boarded with nothing except what you refused to leave behind.",
+            fragmentId: "frag-train-flashback"
           }
         ]
       }
@@ -236,6 +289,7 @@ export default {
               label: "Trust Lina to walk with you to the last carriage",
               summary: "You accepted Lina's hand, carrying the quiet mercy of the journey toward the humming door.",
               consequenceNote: "Lina steadies you at the handleless door in the last carriage.",
+              trustEffects: { lina: 1 },
               memoryVariant: {
                 cardId: "mum",
                 summary: "You walked beside Lina even though you could no longer remember whose gentleness she echoed."
@@ -246,6 +300,7 @@ export default {
               label: "Question the comfort and walk alone",
               summary: "You stepped past Lina on your own, refusing to mistake a soothing loop for home.",
               consequenceNote: "You reach the last carriage alone with sharper clarity, remembered at the Final Door.",
+              trustEffects: { lina: -1 },
               memoryVariant: {
                 cardId: "devface",
                 summary: "You walked alone toward the humming door, determined to face whoever waited beyond the glass."
@@ -254,6 +309,65 @@ export default {
           ]
         },
         journalSolvedSummary: "Set the brass destination board using Seat 12, Lina's name, and the looping route map, uncovering why the station never came."
+      }
+    },
+    dialogues: {
+      "train-2": {
+        id: "dialogue-train-lina",
+        characterId: "lina",
+        speakerName: "Lina",
+        icon: "🌙",
+        role: "Window-Seat Passenger",
+        greeting: "Lina folds her hands in her lap, the violet dusk catching the silver at her sleeve. 'You always sit by the window when you're tired. Stay a minute—tell me what you've been carrying.'",
+        memoryShift: {
+          cardId: "mum",
+          greeting: "Lina looks at you with a quiet ache, as if noticing something missing from the air between you. 'You don't recognize why my voice feels familiar anymore, do you?'"
+        },
+        crossLocationGreetings: [
+          {
+            condition: { choice: { key: "libraryDecision", value: "preserve_archive" } },
+            greeting: "Lina gazes at your clean, ash-free hands and smiles softly. 'You left the ledger open in the library. That took courage. I don't think you need this train to hide anymore.'"
+          },
+          {
+            condition: { choice: { key: "libraryDecision", value: "seal_archive" } },
+            greeting: "Lina glances gently at the soot still clinging to your fingers. 'You locked the burning pages away again in the stacks. I understand—dusk is much easier to bear than morning.'"
+          }
+        ],
+        topics: [
+          {
+            id: "lina-why-loop",
+            label: "Ask why the train never reaches a station",
+            requiresClueId: "clue-train-map",
+            trustDelta: 1,
+            choiceKey: "linaLoopTruth",
+            choiceValue: "asked_loop",
+            reply: "'Because a station means choosing,' Lina murmurs, watching the blurred lights slide by. 'As long as the wheels keep turning, you don't have to decide whether waking up will hurt too much.'",
+            insight: "Lina explains the train is a mercy-loop—holding off the moment of choice until you are ready."
+          },
+          {
+            id: "lina-who-are-you",
+            label: "Ask if she is like the Keeper—something you built to survive",
+            requiresClueId: "clue-library-mirror",
+            trustDelta: 1,
+            choiceKey: "linaMirrorLink",
+            choiceValue: "asked_origin",
+            reply: "Lina's smile turns luminous and tear-bright. 'The Keeper locked away the grief. I was the gentler half—the warmth you stitched together from {{mum:Mum's patience|every kindness you ever knew}} so you wouldn't wait in the dark alone.'",
+            memoryShift: {
+              cardId: "mum",
+              reply: "Lina's smile turns tear-bright. 'The Keeper locked away the grief. I was the gentler half—built from a tenderness you can't quite name anymore, just so the dark wouldn't be empty.'"
+            },
+            insight: "Lina is the counterpart to the Keeper: the warmth you built to keep yourself company in the coma."
+          },
+          {
+            id: "lina-ready-step-off",
+            label: "Tell her you are ready to hear what is humming ahead",
+            trustDelta: 1,
+            choiceKey: "linaFarewell",
+            choiceValue: "ready_to_wake",
+            reply: "'Then don't look back at the empty seats,' Lina whispers, resting a warm hand briefly on the door frame. 'Step off when the light opens. We only ever wanted you to make it home.'",
+            insight: "Lina blesses your decision to leave the loop and face what waits beyond the handleless door."
+          }
+        ]
       }
     }
   }

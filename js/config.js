@@ -13,6 +13,12 @@ export const SECRET_WORD = "remember"; // for the secret ending
 export const SECRET_MIN_NOTES = 3;
 export const HOLD_SPEND_MS = 900;
 
+export const TRUST_MIN = -3;
+export const TRUST_MAX = 3;
+export const AWAKENING_MIN_MYSTERIES = 3;
+export const AWAKENING_MIN_FRAGMENTS = 3;
+export const AWAKENING_MIN_TRUST_TOTAL = 2;
+
 export const EFFECTS = {
   colourDrain: true,
   endingPayoffs: true,

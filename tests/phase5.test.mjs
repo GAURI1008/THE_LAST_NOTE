@@ -16,9 +16,9 @@ import {
   unspentCount
 } from "../js/engine.js";
 
-test("Section 11.2 two-spend run reaches the final door and Keep Yourself ending", () => {
+test("Section 11.2 four-setting run reaches the final door and Keep Yourself ending", () => {
   startNewGame();
-  assert.equal(MAX_LOOPS, 6);
+  assert.equal(MAX_LOOPS, 4 * SETTINGS.length - 2);
   assert.equal(getState().phase, "hub");
   assert.equal(isFinalDoorUnlocked(), false);
 
@@ -75,10 +75,27 @@ test("Section 11.2 two-spend run reaches the final door and Keep Yourself ending
   assert.equal(getState().lastResult, "success");
   assert.deepEqual(getState().completed, ["library", "ship"]);
   confirmResult();
+  submitNote("09/22 6 home");
+
+  // Loop 6: complete Hospital using clues only.
+  assert.equal(enterSetting("hospital"), true);
+  chooseOption("clue");
+  chooseOption("clue");
+  chooseOption("clue");
+  assert.equal(getState().lastResult, "success");
+  confirmResult();
+  submitNote("12 glass wake");
+
+  // Loop 7: complete Train using clues only.
+  assert.equal(enterSetting("train"), true);
+  chooseOption("clue");
+  chooseOption("clue");
+  chooseOption("clue");
+  assert.equal(getState().lastResult, "success");
+  confirmResult();
   submitNote("");
 
-  // Result: 3 cards spent, 5 loops used, final door open, 3 cards unspent.
-  assert.equal(getState().loop, 6);
+  // Result: 3 cards spent, final door open, 3 cards unspent.
   assert.equal(unspentCount(), 3);
   assert.equal(unspentCount() >= KEEP_THRESHOLD, true);
   assert.equal(getState().phase, "hub");
@@ -95,20 +112,18 @@ test("Section 11.2 two-spend run reaches the final door and Keep Yourself ending
 test("Section 11.2 zero-spend run hits loop cap and triggers Fade ending", () => {
   startNewGame();
 
-  // Loop 1: fail Library gate 1 -> write "ember"
+  // Complete Library with 0 spends in 4 loops.
   enterSetting("library");
   chooseOption("try");
   confirmResult();
   submitNote("ember");
 
-  // Loop 2: use ember, fail gate 2 -> write "ember lullaby"
   enterSetting("library");
   chooseOption("clue");
   chooseOption("try");
   confirmResult();
   submitNote("ember lullaby");
 
-  // Loop 3: use both, fail gate 3 -> write "ember lullaby left 3"
   enterSetting("library");
   chooseOption("clue");
   chooseOption("clue");
@@ -116,7 +131,6 @@ test("Section 11.2 zero-spend run hits loop cap and triggers Fade ending", () =>
   confirmResult();
   submitNote("ember lullaby left 3");
 
-  // Loop 4: complete Library with 0 spends -> write ""
   enterSetting("library");
   chooseOption("clue");
   chooseOption("clue");
@@ -127,22 +141,15 @@ test("Section 11.2 zero-spend run hits loop cap and triggers Fade ending", () =>
   assert.deepEqual(getState().completed, ["library"]);
   assert.equal(getState().loop, 5);
 
-  // Loop 5: fail Ship gate 1 -> write "417"
-  enterSetting("ship");
-  chooseOption("try");
-  confirmResult();
-  submitNote("417");
-  assert.equal(getState().loop, 6);
-  assert.equal(getState().phase, "hub");
+  // Spend remaining loops failing Ship until exceeding MAX_LOOPS with fewer than 4 settings completed.
+  while (getState().loop <= MAX_LOOPS) {
+    enterSetting("ship");
+    chooseOption("try");
+    confirmResult();
+    submitNote("417");
+  }
 
-  // Loop 6: use 417, fail Ship gate 2 -> loop becomes 7 (> MAX_LOOPS = 6) with only 1 fragment -> Fade!
-  enterSetting("ship");
-  chooseOption("clue");
-  chooseOption("try");
-  confirmResult();
-  submitNote("417 port");
-
-  assert.equal(getState().loop, 7);
+  assert.equal(getState().loop, MAX_LOOPS + 1);
   assert.equal(unspentCount(), 6);
   assert.equal(getState().completed.length, 1);
   assert.equal(getState().phase, "ending");
@@ -152,32 +159,41 @@ test("Section 11.2 zero-spend run hits loop cap and triggers Fade ending", () =>
 test("Completing final setting on exactly loop = MAX_LOOPS still unlocks the final door", () => {
   startNewGame();
 
-  // Spend 2 loops failing before completing Library on loop 3, then 3 loops on Ship -> complete on loop 6.
-  for (let i = 0; i < 2; i += 1) {
-    enterSetting("library");
-    chooseOption("try");
-    confirmResult();
-    submitNote("");
-  }
+  // Complete first three settings cleanly via notes, then pad loops until loop === MAX_LOOPS.
+  submitNote("417 port yellow");
+  enterSetting("ship");
+  chooseOption("clue");
+  chooseOption("clue");
+  chooseOption("clue");
+  confirmResult();
+  submitNote("09/22 6 home");
+
+  enterSetting("hospital");
+  chooseOption("clue");
+  chooseOption("clue");
+  chooseOption("clue");
+  confirmResult();
+  submitNote("ember lullaby left 3");
+
   enterSetting("library");
-  chooseOption("spend:rain");
-  chooseOption("spend:song");
-  chooseOption("spend:name");
+  chooseOption("clue");
+  chooseOption("clue");
+  chooseOption("clue");
   confirmResult();
   submitNote("");
-  assert.equal(getState().loop, 4);
 
-  for (let i = 0; i < 2; i += 1) {
-    enterSetting("ship");
+  while (getState().loop < MAX_LOOPS) {
+    enterSetting("train");
     chooseOption("try");
     confirmResult();
-    submitNote("");
+    submitNote("12 glass wake");
   }
+
   assert.equal(getState().loop, MAX_LOOPS);
-  enterSetting("ship");
-  chooseOption("spend:devface");
-  chooseOption("spend:school");
-  chooseOption("spend:mum");
+  enterSetting("train");
+  chooseOption("clue");
+  chooseOption("clue");
+  chooseOption("clue");
   confirmResult();
   submitNote("");
 
