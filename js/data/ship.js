@@ -167,8 +167,8 @@ export default {
                 label: "Hold the stub up to the deck lamp",
                 doneLabel: "Inspected backlit boarding stub",
                 audioCue: "paper",
-                resultText: "Against the cold amber bulkhead lamp, a second line shows beneath the ink bleed: 'OCCUPANTS: 2 — ESCORTED TO LAUNCH 1 AT 02:02.' One of the two names has been scratched out with a fingernail.",
-                contradiction: "The manifest marks both occupants of 417 as escorted to the first launch—yet you are still standing on the tilting deck."
+                resultText: "Against the cold amber deck lamp, a second line emerges beneath the ink bleed: 'OCCUPANTS: 2 — ESCORTED TO LAUNCH 1 AT 02:02.' Beside it, a deckhand's hurried pencil margin reads: 'Adult passenger returned below at 02:09 — swore 417 was locked from inside.'",
+                contradiction: "If both occupants of 417 reached Launch 1 at 02:02, why did you tell the deckhand someone was still locked inside at 02:09?"
               }
             ],
             memoryShift: {
@@ -218,8 +218,9 @@ export default {
                 label: "Tap the cracked glass & open the lid",
                 doneLabel: "Opened brass compass lid",
                 audioCue: "inspect",
-                resultText: "The brass latch springs open with a hollow chime. Tucked under the bezel is a tiny ring of dry paper—and for half a heartbeat, you hear a soft four-note hum underneath the ocean wind.",
-                handwritingNote: "Keep heading port when the water rises. Don't listen to the dark."
+                resultText: "The brass latch springs open with a hollow chime. Beneath the cracked crystal, tiny scratches beside the 'D' spell a date: 09/22. For half a heartbeat, a soft four-note hum vibrates up through the iron grate beneath your boots.",
+                handwritingNote: "Keep heading port when the water rises. Don't listen to the humming behind 417.",
+                contradiction: "The ship's manifest isn't dated 09/22—so why is that date already scratched inside your pocket compass?"
               }
             ],
             memoryShift: {
@@ -263,8 +264,9 @@ export default {
                 label: "Unfold the paper boat from the lining",
                 doneLabel: "Unfolded paper boat",
                 audioCue: "paper",
-                resultText: "Your fingers tease open the salt-stiffened creases. The margins carry small uneven pencil letters—and beneath them, a date smudged out in thumbprints: '09/22'.",
-                handwritingNote: "If the storm gets loud, count 4-1-7 and wait by the port stairs."
+                resultText: "Your fingers tease open the salt-stiffened creases. The inner seam of the jacket is still bone-dry despite the flooded corridor, and the collar tag wasn't ripped by the storm—it was cut cleanly just past the 'D'.",
+                handwritingNote: "If the storm gets loud, count 4-1-7 and wait by the port stairs.",
+                contradiction: "If the corridor has been flooding since 02:05, how is the folded paper inside this jacket still dry?"
               }
             ],
             memoryShift: {
@@ -342,9 +344,10 @@ export default {
                 label: "Pry open the jammed inner drawer",
                 doneLabel: "Pried open locker drawer",
                 audioCue: "inspect",
-                resultText: "The rusted runner gives way with a sharp metallic screech. Inside rests a water-warped photograph of two figures standing on a rain-slick pier—the taller figure's face torn cleanly away—and a folded note in your own hand.",
+                resultText: "The rusted runner gives way with a sharp metallic screech. Inside rests a water-warped photograph of two figures on a rain-slick pier—the taller figure's face torn cleanly away—wrapped around a faded paper wristband stub and a note in your own hand.",
                 photoCaption: "Pier photograph · Back reads: 'Before the crossing — don't forget who held your hand.'",
-                handwritingNote: "If you wake up on the ship again, remember: the water didn't take him. You are the one still underwater."
+                handwritingNote: "If you wake up on the ship again, remember: the water didn't take him. You are the one still underwater.",
+                contradiction: "Why would a hospital-style paper band be locked inside a ship's cabin drawer before you ever reached shore?"
               }
             ],
             memoryShift: {
@@ -476,6 +479,13 @@ export default {
         title: "What You Really Went Back For",
         deduction: "Mara held the last lifeboat past 02:15 while you clutched a small yellow jacket with a torn 'D'. You risked the rising water for something small enough to fold into your arms.",
         question: "Who wore the yellow jacket—and why does holding it feel like the only thing keeping you anchored?"
+      },
+      {
+        id: "conn-ship-lock-stairs",
+        clueIds: ["clue-ship-lockplate", "clue-ship-signpost"],
+        title: "Marked Before You Arrived",
+        deduction: "Mara crossed out the starboard stairwell in red grease pencil at 02:10—the exact minute you were hammering at Cabin 417's 4-1-7 tumblers down the hall.",
+        question: "Did Mara know you had gone back to 417, or was she leaving a trail for someone else?"
       }
     ],
     puzzles: {
