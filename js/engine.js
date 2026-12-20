@@ -111,6 +111,10 @@ export function evaluateCondition(condition, targetState = state) {
   if (condition.clueId && !(targetState.discoveredClues ?? []).includes(condition.clueId)) {
     return false;
   }
+  if (condition.interaction) {
+    const actions = targetState.objectInteractions?.[condition.interaction.objectId] ?? [];
+    if (!actions.includes(condition.interaction.actionId)) return false;
+  }
   if (condition.memorySpent && !isMemorySpent(condition.memorySpent, targetState.memories)) {
     return false;
   }
@@ -813,6 +817,7 @@ export function getCurrentRoom() {
     visualMood,
     memoryAltered: activeShifts.length > 0,
     activeMemoryShifts: activeShifts.map(shift => shift.cardId),
+    activeChoices: { ...state.choices },
     objects: room.objects.map(obj => {
       const objShifted = Boolean(obj.memoryShift && isMemorySpent(obj.memoryShift.cardId, state.memories));
       const hasCrossNote = (obj.crossLocationNotes ?? []).some(entry =>
@@ -842,6 +847,7 @@ export function getCurrentRoom() {
         hasCrossLocationNote: hasCrossNote,
         hasPendingAction: totalActions > completedActions,
         completedActions,
+        completedActionIds: [...performedIds],
         totalActions,
         hotspot: obj.hotspot ? { ...obj.hotspot } : null,
         selected: state.selectedObjectId === obj.id
@@ -1312,8 +1318,21 @@ function findRawCurrentDialogue() {
   return setting.exploration?.dialogues?.[gate.id] ?? null;
 }
 
+function isDialogueTopicUnlocked(topic) {
+  if (topic.requiresClueId && !state.discoveredClues.includes(topic.requiresClueId)) {
+    return false;
+  }
+  if (topic.requiresInteraction) {
+    const actions = state.objectInteractions?.[topic.requiresInteraction.objectId] ?? [];
+    if (!actions.includes(topic.requiresInteraction.actionId)) {
+      return false;
+    }
+  }
+  return true;
+}
+
 function resolveDialogueTopic(topic, askedSet) {
-  const unlocked = !topic.requiresClueId || state.discoveredClues.includes(topic.requiresClueId);
+  const unlocked = isDialogueTopicUnlocked(topic);
   const shift = topic.memoryShift;
   const memoryAltered = Boolean(shift && isMemorySpent(shift.cardId, state.memories));
   return {
@@ -1321,6 +1340,7 @@ function resolveDialogueTopic(topic, askedSet) {
     label: topic.label,
     unlocked,
     requiresClueId: topic.requiresClueId ?? null,
+    requiresInteraction: topic.requiresInteraction ?? null,
     asked: askedSet.has(topic.id),
     reply: memoryAltered && shift.reply ? shift.reply : topic.reply,
     insight: topic.insight ?? "",
@@ -1388,7 +1408,7 @@ export function chooseDialogueTopic(topicId) {
     return { ok: false, firstTime: false, topicId: null, reply: "", insight: "", trustDelta: 0 };
   }
 
-  if (topic.requiresClueId && !state.discoveredClues.includes(topic.requiresClueId)) {
+  if (!isDialogueTopicUnlocked(topic)) {
     return { ok: false, firstTime: false, topicId: null, reply: "", insight: "", trustDelta: 0 };
   }
 

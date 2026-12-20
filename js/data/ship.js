@@ -140,7 +140,11 @@ export default {
                 doneLabel: "Replayed 02:14 bridge tape",
                 audioCue: "recording",
                 resultText: "The magnetic reel clicks and hisses through salt-choked speakers. A voice you almost recognize cuts through the wind: 'Lower deck cleared at 02:00—Cabin 417 was empty! Wait—someone is back on the stairs...'",
-                contradiction: "The bridge log insists Cabin 417 was already empty fourteen minutes before you arrived. Who—or what—called you back down?"
+                contradiction: "The bridge log insists Cabin 417 was already empty fourteen minutes before you arrived. Who—or what—called you back down?",
+                memoryShift: {
+                  cardId: "rain",
+                  resultText: "The reel turns in eerie, rainless silence—the storm static completely gone. Beneath the deckhand's frantic shout ('Cabin 417 was cleared at 02:00!'), you clearly hear a calm four-note hum coming from inside the intercom itself."
+                }
               }
             ],
             memoryShift: {
@@ -347,7 +351,12 @@ export default {
                 resultText: "The rusted runner gives way with a sharp metallic screech. Inside rests a water-warped photograph of two figures on a rain-slick pier—the taller figure's face torn cleanly away—wrapped around a faded paper wristband stub and a note in your own hand.",
                 photoCaption: "Pier photograph · Back reads: 'Before the crossing — don't forget who held your hand.'",
                 handwritingNote: "If you wake up on the ship again, remember: the water didn't take him. You are the one still underwater.",
-                contradiction: "Why would a hospital-style paper band be locked inside a ship's cabin drawer before you ever reached shore?"
+                contradiction: "Why would a hospital-style paper band be locked inside a ship's cabin drawer before you ever reached shore?",
+                memoryShift: {
+                  cardId: "devface",
+                  resultText: "The rusted runner screeches open. Inside rests a water-warped photograph of two figures on a rain-slick pier—now both faces are washed pale and unrecognizable—wrapped around a faded paper wristband stub.",
+                  handwritingNote: "If you wake up on the ship again, remember: the water didn't take anyone. You are the one still underwater."
+                }
               }
             ],
             memoryShift: {
@@ -607,6 +616,20 @@ export default {
               reply: "Mara's eyes drop to the small yellow jacket against your chest. 'The child who wore that was already on the first boat, safe. You went back for the coat—and the water took the corridor.'"
             },
             insight: "Mara confirms Dev was already safe on the first lifeboat; you went back for the jacket alone."
+          },
+          {
+            id: "mara-0209-contradiction",
+            label: "Confront her with the 02:09 manifest margin",
+            requiresInteraction: { objectId: "ship-manifest", actionId: "hold-to-lamp" },
+            trustDelta: 1,
+            choiceKey: "maraManifestTruth",
+            choiceValue: "confronted_0209",
+            reply: "Mara goes very still, rain running off her hood. 'You actually read the margin? You came tearing back down the companionway at two-oh-nine, swearing someone had locked 417 from inside. When I broke the latch after pulling you out, the cabin was dry—except for that yellow coat.'",
+            memoryShift: {
+              cardId: "name",
+              reply: "Mara stares at you over the gunwale. 'You don't remember? You ran back below at two-oh-nine swearing someone was locked inside 417. Nobody else was down there—just you, hammering on your own cabin door.'"
+            },
+            insight: "Mara confirms nobody was trapped in 417 at 02:09—you ran back to your own locked cabin door."
           },
           {
             id: "mara-hospital-link",

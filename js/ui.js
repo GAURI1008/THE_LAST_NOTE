@@ -21,6 +21,7 @@ import {
   startHubOpeningSequence
 } from "./hub.js";
 import { createNoteEditor } from "./notes.js";
+import { createShipNavPuzzlePanel } from "./scenes/shipPuzzle.js";
 import { createShipEnvironmentStage } from "./scenes/shipScene.js";
 
 let knownSpentIds = null;
@@ -1286,15 +1287,27 @@ export function renderScene(
   }
 
   if (puzzle) {
-    card.append(
-      createPuzzlePanel({
-        puzzle,
-        memories: state.memories,
-        onAttemptPuzzle,
-        onMakeDecision,
-        onOpenJournal
-      })
-    );
+    if (puzzle.id === "puzzle-ship-nav") {
+      card.append(
+        createShipNavPuzzlePanel({
+          puzzle,
+          memories: state.memories,
+          onAttemptPuzzle,
+          onMakeDecision,
+          onOpenJournal
+        })
+      );
+    } else {
+      card.append(
+        createPuzzlePanel({
+          puzzle,
+          memories: state.memories,
+          onAttemptPuzzle,
+          onMakeDecision,
+          onOpenJournal
+        })
+      );
+    }
   }
 
   const choiceList = document.createElement("div");

@@ -53,6 +53,197 @@ body[data-theme="ship"] {
   inset: 0;
 }
 
+.ship-art-layer {
+  transform: translate3d(var(--px, 0px), var(--py, 0px), 0) scale(1.02);
+  transition: transform 0.25s ease-out;
+}
+
+.ship-scene-obj {
+  transition: filter 0.22s ease, opacity 0.22s ease;
+}
+
+.ship-scene-obj.is-hovered {
+  filter: drop-shadow(0 0 10px rgba(240, 200, 120, 0.58)) brightness(1.18);
+}
+
+.ship-scene-obj.is-active {
+  filter: drop-shadow(0 0 12px rgba(240, 200, 120, 0.72)) brightness(1.22);
+}
+
+.ship-lightning-flash {
+  animation: ship-storm-flash 14s ease-in-out infinite;
+}
+
+.ship-water-glow {
+  animation: ship-glow-shimmer 4.8s ease-in-out infinite;
+}
+
+.tape-reel-spin {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: ship-reel-turn 2.2s linear infinite;
+}
+
+.compass-needle-tremble {
+  transform-origin: 116px 79px;
+  animation: ship-needle-jitter 3.2s ease-in-out infinite;
+}
+
+@keyframes ship-storm-flash {
+  0%, 92%, 100% {
+    opacity: 0;
+  }
+  94% {
+    opacity: 0.14;
+  }
+  95.5% {
+    opacity: 0.03;
+  }
+  97% {
+    opacity: 0.1;
+  }
+}
+
+@keyframes ship-glow-shimmer {
+  0%, 100% {
+    opacity: 0.14;
+    transform: scaleX(1);
+  }
+  50% {
+    opacity: 0.24;
+    transform: scaleX(1.06);
+  }
+}
+
+@keyframes ship-reel-turn {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes ship-needle-jitter {
+  0%, 100% {
+    transform: rotate(0deg);
+  }
+  35% {
+    transform: rotate(2.5deg);
+  }
+  70% {
+    transform: rotate(-2deg);
+  }
+}
+
+/* Hands-on artifact controls (tumbler dials & backlight slider) */
+.ship-tumbler-controls,
+.ship-lamp-control {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.45rem 0.5rem;
+  border-radius: 0.4rem;
+  background: rgba(12, 24, 36, 0.75);
+  border: 1px solid rgba(212, 177, 110, 0.28);
+}
+
+.ship-tumbler-btn {
+  width: 40px;
+  height: 40px;
+  border-radius: 0.35rem;
+  font-size: 1.05rem;
+  color: #f4e6c6;
+  background: #141c24;
+  border: 1.5px solid #c5a264;
+  transition: transform 0.12s ease, background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.ship-tumbler-btn:hover,
+.ship-tumbler-btn:focus-visible {
+  background: rgba(212, 177, 110, 0.2);
+  border-color: #f7dc9e;
+  transform: translateY(-1px);
+}
+
+.ship-lamp-slider {
+  width: 100%;
+  accent-color: #d4b16e;
+  cursor: pointer;
+}
+
+/* Interactive Bulkhead Navigation Chart Puzzle */
+.ship-nav-puzzle {
+  border-color: color-mix(in srgb, var(--ship-brass, #d4b16e) 42%, transparent);
+  background: linear-gradient(162deg, rgba(12, 26, 40, 0.94), rgba(7, 16, 25, 0.98));
+}
+
+.ship-nav-clue-pill {
+  font-size: 0.7rem;
+  letter-spacing: 0.03em;
+  padding: 0.2rem 0.55rem;
+  border-radius: 9999px;
+  border: 1px solid rgba(154, 184, 204, 0.24);
+  color: #8ea7b8;
+  background: rgba(7, 16, 25, 0.65);
+}
+
+.ship-nav-clue-pill.is-found {
+  border-color: rgba(212, 177, 110, 0.48);
+  color: #f0d295;
+  background: rgba(212, 177, 110, 0.12);
+}
+
+.ship-nav-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1rem;
+  align-items: center;
+}
+
+@media (min-width: 700px) {
+  .ship-nav-grid {
+    grid-template-columns: 1.15fr 1fr;
+  }
+}
+
+.ship-nav-schematic {
+  padding: 0.4rem;
+  border-radius: 0.5rem;
+  background: rgba(5, 12, 20, 0.8);
+  border: 1px solid rgba(212, 177, 110, 0.24);
+}
+
+.ship-nav-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.ship-nav-dial-btn {
+  padding: 0.4rem 0.7rem;
+  min-height: 36px;
+  border-radius: 0.35rem;
+  font-size: 0.78rem;
+  color: #dce5ec;
+  background: rgba(11, 23, 35, 0.8);
+  border: 1px solid rgba(154, 184, 204, 0.26);
+  transition: border-color 0.18s ease, background-color 0.18s ease, color 0.18s ease;
+}
+
+.ship-nav-dial-btn:hover,
+.ship-nav-dial-btn:focus-visible {
+  border-color: rgba(212, 177, 110, 0.7);
+}
+
+.ship-nav-dial-btn.is-selected {
+  border-color: #f0d295;
+  background: rgba(212, 177, 110, 0.2);
+  color: #f8ecd0;
+}
+
 .ship-scene-svg {
   width: 100%;
   height: 100%;
@@ -659,10 +850,16 @@ body[data-theme="ship"] {
   .ship-distant-lantern,
   .ship-water-ripples,
   .ship-cloth-flutter,
+  .ship-lightning-flash,
+  .ship-water-glow,
+  .tape-reel-spin,
+  .compass-needle-tremble,
   .ship-hotspot-pin.is-unexamined .ship-hotspot-ring::after {
     animation: none !important;
   }
+  .ship-art-layer,
   .ship-closeup-svg-host {
+    transform: none !important;
     transition: none;
   }
 }
@@ -677,10 +874,16 @@ body[data-reduced-motion="true"] .ship-intercom-led,
 body[data-reduced-motion="true"] .ship-distant-lantern,
 body[data-reduced-motion="true"] .ship-water-ripples,
 body[data-reduced-motion="true"] .ship-cloth-flutter,
+body[data-reduced-motion="true"] .ship-lightning-flash,
+body[data-reduced-motion="true"] .ship-water-glow,
+body[data-reduced-motion="true"] .tape-reel-spin,
+body[data-reduced-motion="true"] .compass-needle-tremble,
 body[data-reduced-motion="true"] .ship-hotspot-pin.is-unexamined .ship-hotspot-ring::after {
   animation: none !important;
 }
 
+body[data-reduced-motion="true"] .ship-art-layer,
 body[data-reduced-motion="true"] .ship-closeup-svg-host {
+  transform: none !important;
   transition: none;
 }
