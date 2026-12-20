@@ -1258,7 +1258,8 @@ export function renderScene(
           memories: state.memories,
           onInspectObject,
           onCloseInspection,
-          onPerformObjectAction
+          onPerformObjectAction,
+          onOpenJournal
         })
       );
     } else {
